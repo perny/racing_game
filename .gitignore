@@ -1,0 +1,63 @@
+# macOS / Windows
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Dependencies and tool caches
+node_modules/
+.gradle/
+.kotlin/
+.externalNativeBuild/
+.cxx/
+.npm/
+
+# Build outputs and distributable binaries (publish APKs via Releases)
+build/
+out/
+/dist/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.hprof
+
+# Local SDK paths, IDE state and device captures
+local.properties
+.idea/
+.vscode/
+*.iml
+captures/
+
+# Secrets and local environment (keep safe example templates)
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+signing.properties
+keystore.properties
+key.properties
+
+# Runtime logs, test reports and coverage
+*.log
+logs/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+
+# Local agent state and implementation journals; keep public docs/images
+.agents/
+.codex/
+.impeccable/
+/docs/local/
+/docs/superpowers/
+/docs/android-report.md
+/docs/android-review.md
+/docs/server-review.md

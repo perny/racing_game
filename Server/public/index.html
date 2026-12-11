@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#131a17"><title>APEX / 体感赛车</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ddf86d' d='M32 4 60 60H44L32 35 20 60H4Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+</head>
+<body>
+  <canvas id="game" aria-label="3D 环形赛车赛道"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="wordmark" href="/" aria-label="APEX 赛车首页"><svg viewBox="0 0 30 28" aria-hidden="true"><path d="M15 1 29 27H21L15 15 9 27H1Z" fill="currentColor"/></svg> APEX<span>体感赛车</span></a>
+    <div class="top-actions"><span id="connection" class="connection"><i></i>等待手机接入</span><span id="latency" class="latency">— ms</span><button id="reset" title="重置赛车 (R)">重置 <kbd>R</kbd></button><button id="mute" aria-pressed="false" title="开关音效">音效：开</button><button id="pair-toggle">连接手机</button></div>
+  </header>
+  <main>
+    <section id="pairing" class="pairing" aria-label="连接手机方向盘">
+      <div class="intro"><h1>弯道，<br>由你掌控<span>。</span></h1><p>把手机变成方向盘。<br>横握、转动，在每个弯心找到自己的节奏。</p><div class="circuit-caption"><span class="track-line"></span><div><strong>林间环线</strong><small id="track-length">封闭赛道 · 自由计时</small></div></div></div>
+      <div class="pair-card">
+        <div class="card-title"><h2>准备发车</h2><span class="live-dot">等待配对</span></div>
+        <p class="pair-copy">打开手机上的赛车 App，横握扫码连接。</p>
+        <div class="qr-wrap"><img id="qr" alt="手机 App 扫描此二维码连接方向盘" width="204" height="204"><span id="qr-loading">正在生成二维码…</span></div>
+        <div class="network-label"><span>手机与电脑需连接同一网络</span><button id="refresh-network" title="重新获取网卡地址">刷新</button></div>
+        <div id="networks" class="networks" aria-label="局域网地址"></div><p id="pair-error" role="status" class="pair-error"></p>
+        <div class="howto"><div><b>左手</b><span>按住刹车 · 停稳后倒车</span></div><div><b>右手</b><span>按住加速 · 松开滑行</span></div><div><b>转向</b><span>左右转动手机 · 45° 满舵</span></div></div>
+        <button id="keyboard" class="start-button">先用键盘试驾 <span aria-hidden="true">→</span></button><small class="key-help">W / S 油门与刹车　A / D 转向</small>
+      </div>
+    </section>
+    <div id="countdown" class="countdown" role="status" aria-live="polite"></div>
+    <div id="toast" class="toast" role="status"></div>
+    <section id="race-hud" class="race-hud hidden" aria-label="赛车仪表">
+      <div class="timing"><div class="lap"><span>当前圈</span><strong id="lap">01</strong><small>自由计时</small></div><div class="time-row"><span>本圈</span><b id="lap-time">00:00.000</b></div><div class="time-row best"><span>最佳</span><b id="best-time">— — : — —</b></div><div class="sectors" id="sectors"><i></i><i></i><i></i><i></i></div><span id="lap-notice" class="lap-notice">按序通过四个检查点</span></div>
+      <div class="map-wrap"><canvas id="minimap" width="220" height="230" aria-label="赛道小地图"></canvas><span>林间环线</span></div>
+      <div class="input-hud"><svg id="wheel" class="wheel" viewBox="0 0 100 100" aria-label="方向盘实时角度"><circle cx="50" cy="50" r="41" fill="none" stroke="currentColor" stroke-width="7"/><path d="M11 45 38 50 50 88M89 45 62 50 50 88" fill="none" stroke="currentColor" stroke-width="7"/><circle cx="50" cy="50" r="14" fill="#18221e" stroke="currentColor" stroke-width="5"/><path d="M50 8V18" stroke="#ddf86d" stroke-width="6"/></svg><div class="pedals"><div><span>刹车</span><i><b id="brake-bar"></b></i></div><div><span>油门</span><i><b id="throttle-bar"></b></i></div><small id="input-source">键盘操控</small></div></div>
+      <div class="speedometer"><svg class="speed-arc" viewBox="0 0 260 170" aria-hidden="true"><path d="M26 142A112 112 0 1 1 234 142" fill="none" stroke="#ffffff24" stroke-width="5"/><path id="speed-arc" d="M26 142A112 112 0 1 1 234 142" fill="none" stroke="#ddf86d" stroke-width="5" pathLength="100" stroke-dasharray="0 100"/></svg><span id="gear" class="gear">N</span><div id="speed" class="speed">000</div><span class="unit">KM/H</span><div class="rpm-bars" id="rpm-bars"></div></div>
+      <div class="drive-help"><kbd>W</kbd> 加速 <kbd>S</kbd> 刹车 / 倒车 <kbd>A</kbd><kbd>D</kbd> 转向 <span>·</span> <kbd>R</kbd> 回起点</div>
+    </section>
+  </main>
+  <footer id="footer"><span>手机体感 × 3D 驾驶</span><span>本地连接 / 即刻发车</span></footer>
+  <div id="fatal" class="fatal hidden" role="alert"></div>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

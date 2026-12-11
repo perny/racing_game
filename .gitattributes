@@ -1,0 +1,13 @@
+# Normalize text while preserving portable wrapper scripts.
+* text=auto
+*.sh text eol=lf
+**/gradlew text eol=lf
+*.bat text eol=crlf
+
+# Version real media and the Gradle Wrapper without text conversion.
+*.png binary
+*.webp binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.jar binary

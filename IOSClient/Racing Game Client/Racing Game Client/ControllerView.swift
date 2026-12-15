@@ -1,0 +1,119 @@
+import SwiftUI
+
+let brakeRed = Color(red: 1, green: 0.353, blue: 0.4)
+let throttleGreen = Color(red: 0.337, green: 0.929, blue: 0.627)
+let panelInk = Color(red: 0.063, green: 0.09, blue: 0.129)
+let secondaryInk = Color(red: 0.72, green: 0.78, blue: 0.84)
+
+private struct PedalSurface: UIViewRepresentable {
+    let changed: (Bool, Bool) -> Void
+
+    final class Surface: UIView {
+        var changed: ((Bool, Bool) -> Void)?
+        private var fingers = Set<UITouch>()
+        private func publish() {
+            let x = fingers.map { $0.location(in: self).x }
+            changed?(x.contains { $0 >= bounds.midX }, x.contains { $0 < bounds.midX })
+        }
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            fingers.formUnion(touches)
+            publish()
+        }
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { publish() }
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            fingers.subtract(touches)
+            publish()
+        }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            fingers.subtract(touches)
+            publish()
+        }
+    }
+
+    func makeUIView(context: Context) -> Surface {
+        let surface = Surface()
+        surface.isMultipleTouchEnabled = true
+        surface.changed = changed
+        return surface
+    }
+    func updateUIView(_ view: Surface, context: Context) { view.changed = changed }
+    static func dismantleUIView(_ view: Surface, coordinator: ()) { view.changed?(false, false) }
+}
+
+private struct PedalPanel: View {
+    let isBrake: Bool
+    let pressed: Bool
+    private var accent: Color { isBrake ? brakeRed : throttleGreen }
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [panelInk, accent.opacity(pressed ? 0.40 : 0.10)],
+                           startPoint: .top, endPoint: .bottom)
+            Canvas { ctx, size in
+                var path = Path()
+                for index in 0..<6 {
+                    let y = size.height * 0.66 + CGFloat(index) * 15
+                    path.move(to: CGPoint(x: size.width * 0.16, y: y))
+                    path.addLine(to: CGPoint(x: size.width * 0.84, y: y))
+                }
+                ctx.stroke(path, with: .color(accent.opacity(pressed ? 0.25 : 0.09)), lineWidth: 3)
+            }
+            VStack(spacing: 3) {
+                Text(isBrake ? "刹车" : "油门").font(.system(size: 44, weight: .bold))
+                Text(isBrake ? "BRAKE" : "THROTTLE").tracking(3).font(.system(size: 13))
+                Text(pressed ? "按住中" : (isBrake ? "停稳后继续按住 0.3 秒倒车" : "长按加速 · 松手滑行"))
+                    .font(.system(size: 13)).foregroundStyle(.white).padding(.top, 10)
+            }.foregroundStyle(accent).padding(.top, 40)
+        }.animation(.easeOut(duration: 0.12), value: pressed)
+    }
+}
+
+struct ControllerView: View {
+    let race: RaceConnection
+    let hasMotion: Bool
+
+    var body: some View {
+        ZStack {
+            ZStack {
+                Color(red: 0.035, green: 0.051, blue: 0.075)
+                HStack(spacing: 0) {
+                    PedalPanel(isBrake: true, pressed: race.brake)
+                    PedalPanel(isBrake: false, pressed: race.throttle)
+                }
+                Rectangle().fill(secondaryInk.opacity(0.3)).frame(width: 1)
+                PedalSurface { race.setPedals(throttle: $0, brake: $1) }
+            }.ignoresSafeArea()
+            VStack {
+                VStack(spacing: 0) {
+                    HStack(spacing: 14) {
+                        Text("\(race.speed) km/h").font(.system(size: 21, weight: .bold)).monospacedDigit()
+                        Text("\(race.rtt.map { "\($0) ms" } ?? "测速中")  ·  第 \(race.lap) 圈")
+                            .monospacedDigit().foregroundStyle(secondaryInk)
+                        Button("回正") { race.steering.recenter(); race.onHaptic?("pedal", 1) }
+                        Button("回起点") { race.resetCar() }
+                        Button("断开重扫") { race.disconnect() }.foregroundStyle(Color.pink)
+                    }.font(.system(size: 14)).frame(minHeight: 44)
+                    HStack(spacing: 10) {
+                        Text("左")
+                        Canvas { ctx, size in
+                            let mid = size.height / 2
+                            ctx.fill(Path(CGRect(x: 0, y: mid - 1.5, width: size.width, height: 3)),
+                                     with: .color(secondaryInk.opacity(0.4)))
+                            ctx.fill(Path(CGRect(x: size.width / 2, y: 0, width: 1, height: size.height)), with: .color(.white))
+                            let x = size.width * (0.5 + 0.48 * race.steering.value)
+                            ctx.fill(Path(ellipseIn: CGRect(x: x - 5, y: mid - 5, width: 10, height: 10)),
+                                     with: .color(race.steering.value < 0 ? brakeRed : throttleGreen))
+                        }.frame(height: 14)
+                        Text("右  \(Int(race.steering.degrees.rounded()))°").monospacedDigit()
+                    }.font(.system(size: 11)).foregroundStyle(secondaryInk).frame(width: 280)
+                }
+                .padding(.horizontal, 14).padding(.bottom, 7)
+                .background(panelInk.opacity(0.95), in: RoundedRectangle(cornerRadius: 18))
+                .padding(.top, 8)
+                Spacer()
+                Text(hasMotion ? "横握手机像方向盘一样左右转动 · 双指同按时刹车优先" : "此设备没有姿态传感器，无法体感转向")
+                    .font(.system(size: 13)).padding(.bottom, 8).allowsHitTesting(false)
+            }
+        }.foregroundStyle(.white).buttonStyle(.plain)
+    }
+}

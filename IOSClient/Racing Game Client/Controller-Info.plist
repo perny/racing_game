@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSCameraUsageDescription</key>
+    <string>用后置相机扫描电脑赛车网页的配对二维码。</string>
+    <key>NSMotionUsageDescription</key>
+    <string>用手机转动的角度控制赛车方向。</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>连接同一 Wi-Fi 下的赛车网页，发送方向和踏板操作。</string>
+    <key>NSAppTransportSecurity</key>
+    <dict><key>NSAllowsLocalNetworking</key><true/></dict>
+    <key>UISupportedInterfaceOrientations</key>
+    <array><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+</dict>
+</plist>

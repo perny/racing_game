@@ -1,7 +1,8 @@
 // Pure arcade racing car physics module (shared by Web 3D game & Node unit tests)
 
 export const CAR_SPECS = {
-  maxForwardSpeed: 58.0, // ~208 km/h
+  maxForwardSpeed: 70.0, // 252 km/h
+  forwardGears: 6,
   maxReverseSpeed: -12.5, // -45 km/h
   accelForce: 26.0, // m/s^2
   brakeForce: 42.0, // m/s^2
@@ -13,6 +14,22 @@ export const CAR_SPECS = {
   turnRateBase: 2.35, // rad/s peak yaw responsiveness
   steerLerpRate: 14.0, // steering smoothing
 };
+
+// Simulated shifts for the dashboard and engine sound. Acceleration stays continuous.
+export function getDriveReadout(speed) {
+  const absSpeed = Math.abs(speed);
+  const speedKmh = Math.round(absSpeed * 3.6);
+  const speedRatio = Math.min(1, absSpeed / CAR_SPECS.maxForwardSpeed);
+  if (speed < -0.1) {
+    return { speedKmh, speedRatio, gear: 'R', rpmRatio: speed / CAR_SPECS.maxReverseSpeed };
+  }
+  if (!speedKmh) return { speedKmh, speedRatio, gear: 'N', rpmRatio: 0 };
+
+  const gearPosition = speedRatio * CAR_SPECS.forwardGears;
+  // At the speed limit the last gear stays at full revs.
+  const index = Math.min(Math.floor(gearPosition), CAR_SPECS.forwardGears - 1);
+  return { speedKmh, speedRatio, gear: String(index + 1), rpmRatio: gearPosition - index };
+}
 
 export function createCarState(overrides = {}) {
   return {

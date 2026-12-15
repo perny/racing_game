@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {createCircuitData,populateTrackScene,buildRaceCarMesh,resolveTrackCollision,createLapTracker,updateLapProgress} from './track.js';
-import {createCarState,stepCarPhysics,CAR_SPECS} from './carPhysics.js';
+import {createCarState,stepCarPhysics,getDriveReadout,CAR_SPECS} from './carPhysics.js';
 import {RaceAudioEngine} from './audio.js';
 import {RaceSession} from './raceSession.js';
 
@@ -146,11 +146,10 @@ function drawMap(){
   const [sx,sy]=convert(circuit.startPose.x,circuit.startPose.z);map.fillStyle='#ddf86d';map.fillRect(sx-5,sy-2,10,4);
   const [x,y]=convert(car.x,car.z);map.save();map.translate(x,y);map.rotate(car.heading);map.beginPath();map.moveTo(0,-7);map.lineTo(4,5);map.lineTo(-4,5);map.closePath();map.fillStyle='#ddf86d';map.fill();map.restore();
 }
-function updateHud(input,now){
-  const speed=Math.round(Math.abs(car.speed)*3.6);
-  $('speed').textContent=String(speed).padStart(3,'0');$('gear').textContent=car.speed<-.1?'R':speed<1?'N':String(Math.min(5,Math.floor(speed/43)+1));
-  $('speed-arc').setAttribute('stroke-dasharray',`${Math.min(100,speed/2.09)} 100`);
-  rpmBars.forEach((el,i)=>el.classList.toggle('on',i<Math.ceil(speed/18)));
+function updateHud(input,now,{speedKmh,gear,speedRatio,rpmRatio}){
+  $('speed').textContent=String(speedKmh).padStart(3,'0');$('gear').textContent=gear;
+  $('speed-arc').setAttribute('stroke-dasharray',`${speedRatio*100} 100`);
+  rpmBars.forEach((el,i)=>el.classList.toggle('on',i<Math.ceil(rpmRatio*rpmBars.length)));
   $('wheel').style.transform=`rotate(${car.steerCurrent*105}deg)`;$('throttle-bar').style.width=`${input.throttle*100}%`;$('brake-bar').style.width=`${input.brake*100}%`;
   $('lap').textContent=String(lap.currentLap).padStart(2,'0');$('lap-time').textContent=fmtTime(lap.currentLapSec);$('best-time').textContent=fmtTime(lap.bestLapSec);
   [...$('sectors').children].forEach((el,i)=>el.classList.toggle('passed',lap.passedCheckpoints[i]));
@@ -192,8 +191,9 @@ function frame(now){
   const sun=scene.userData.sun;sun.position.set(car.x-100,180,car.z-120);sun.target.position.set(car.x,0,car.z);sun.target.updateMatrixWorld();
   const positions=sparkGeometry.attributes.position;
   sparks.forEach((p,i)=>{p.life-=dt;if(p.life>0){p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vy-=14*dt;}positions.setXYZ(i,p.x,p.life>0?p.y:-10,p.z);});positions.needsUpdate=true;
-  audio.updateEngine(car.speed,input.throttle,race.mode==='racing'&&!document.hidden);
-  if(now-uiTime>50){updateHud(input,now);uiTime=now;}
+  const drive=getDriveReadout(car.speed);
+  audio.updateEngine(drive,input.throttle,race.mode==='racing'&&!document.hidden);
+  if(now-uiTime>50){updateHud(input,now,drive);uiTime=now;}
   if(now-lastTelemetry>100&&connected){send({type:'telemetry',speedKmh:Math.round(car.speed*3.6),lap:lap.currentLap});lastTelemetry=now;}
   fpsFrames++;if(now-fpsTime>1000){fps=Math.round(fpsFrames*1000/(now-fpsTime));fpsTime=now;fpsFrames=0;}
   renderer.render(scene,camera);requestAnimationFrame(frame);

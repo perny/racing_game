@@ -55,7 +55,7 @@ export class RaceAudioEngine {
     this.subOsc.start();
   }
 
-  updateEngine(speedMs, throttle, active) {
+  updateEngine({ speedRatio, rpmRatio }, throttle, active) {
     if (!this.started || !this.ctx || !this.engineGain) return;
     const now = this.ctx.currentTime;
     if (this.muted || !active) {
@@ -63,17 +63,13 @@ export class RaceAudioEngine {
       return;
     }
 
-    const absSpeed = Math.abs(speedMs);
-    // Simulate 5-speed gearbox RPM sawtooth feel
-    const normalized = Math.min(1, absSpeed / 58);
-    const gearSaw = (normalized * 4.2) % 1;
-    const baseFreq = 52 + normalized * 105 + gearSaw * 48 + (throttle > 0 ? 14 : 0);
+    const baseFreq = 52 + speedRatio * 105 + rpmRatio * 48 + (throttle > 0 ? 14 : 0);
 
     this.engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.05);
     this.subOsc.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.05);
     this.filter.frequency.setTargetAtTime(240 + baseFreq * 4.5 + (throttle > 0 ? 180 : 0), now, 0.06);
 
-    const targetGain = 0.045 + Math.min(0.075, absSpeed * 0.0012) + (throttle > 0 ? 0.025 : 0);
+    const targetGain = 0.045 + speedRatio * 0.075 + (throttle > 0 ? 0.025 : 0);
     this.engineGain.gain.setTargetAtTime(targetGain, now, 0.06);
   }
 

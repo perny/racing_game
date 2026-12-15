@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCarState, stepCarPhysics } from '../public/js/carPhysics.js';
+import { createCarState, getDriveReadout, stepCarPhysics } from '../public/js/carPhysics.js';
 
 test('carPhysics accelerates when throttle=1 and coasts down smoothly when released', () => {
   let state = createCarState();
@@ -64,10 +64,28 @@ test('holding both pedals at rest keeps brakes engaged without reversing', () =>
   assert.equal(state.speed, 0);
 });
 
-test('forward speed is capped and positive steering turns right; reverse turns oppositely', () => {
+test('full throttle reaches and holds 252 km/h', () => {
   let state = createCarState();
-  for (let i = 0; i < 1200; i++) state = stepCarPhysics(state, {throttle:1}, 1/60);
-  assert.ok(state.speed <= 58);
+  for (let i = 0; i < 240; i++) state = stepCarPhysics(state, { throttle: 1 }, 1 / 60);
+  assert.equal(state.speed * 3.6, 252);
+  assert.equal(stepCarPhysics(state, { throttle: 1 }, 0.05).speed, state.speed);
+});
+
+test('simulated shifts reset revs until sixth gear holds full revs at top speed', () => {
+  assert.equal(getDriveReadout(0).gear, 'N');
+  assert.equal(getDriveReadout(-12.5).gear, 'R');
+  for (let gear = 1; gear < 6; gear++) {
+    const shiftSpeed = gear * 42 / 3.6;
+    const before = getDriveReadout(shiftSpeed - 0.1);
+    const after = getDriveReadout(shiftSpeed);
+    assert.equal(before.gear, String(gear));
+    assert.equal(after.gear, String(gear + 1));
+    assert.ok(before.rpmRatio > 0.99 && after.rpmRatio < 0.01);
+  }
+  assert.deepEqual(getDriveReadout(70), { speedKmh: 252, speedRatio: 1, gear: '6', rpmRatio: 1 });
+});
+
+test('positive steering turns right and reverse turns oppositely', () => {
   const right = stepCarPhysics(createCarState({speed:15}), {steer:1,throttle:1}, 0.05);
   const reverse = stepCarPhysics(createCarState({speed:-5,inReverse:true}), {steer:1,brake:1}, 0.05);
   assert.ok(right.heading > 0 && right.x > 0);

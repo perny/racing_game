@@ -85,6 +85,22 @@ test('simulated shifts reset revs until sixth gear holds full revs at top speed'
   assert.deepEqual(getDriveReadout(70), { speedKmh: 252, speedRatio: 1, gear: '6', rpmRatio: 1 });
 });
 
+test('at 252 km/h a steady 10 degree phone tilt turns the car about 20 degrees per second', () => {
+  const steer = 9 / 34;
+  let car = createCarState({ speed: 70, steerCurrent: steer });
+  for (let i = 0; i < 60; i++) car = stepCarPhysics(car, { steer, throttle: 1 }, 1 / 60);
+  const degrees = car.heading * 180 / Math.PI;
+  assert.ok(Math.abs(degrees - 20) < 0.1, `turned ${degrees} degrees`);
+});
+
+test('steering reaches about 89% in 100 ms and eases back when released', () => {
+  let car = createCarState({ speed: 70 });
+  for (let i = 0; i < 6; i++) car = stepCarPhysics(car, { steer: 1, throttle: 1 }, 1 / 60);
+  assert.ok(Math.abs(car.steerCurrent - 0.89) < 0.01);
+  for (let i = 0; i < 6; i++) car = stepCarPhysics(car, { steer: 0, throttle: 1 }, 1 / 60);
+  assert.ok(car.steerCurrent > 0 && car.steerCurrent < 0.1);
+});
+
 test('positive steering turns right and reverse turns oppositely', () => {
   const right = stepCarPhysics(createCarState({speed:15}), {steer:1,throttle:1}, 0.05);
   const reverse = stepCarPhysics(createCarState({speed:-5,inReverse:true}), {steer:1,brake:1}, 0.05);

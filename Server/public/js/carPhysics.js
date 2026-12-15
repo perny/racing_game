@@ -11,8 +11,9 @@ export const CAR_SPECS = {
   aeroDragQuad: 0.0068, // v^2 air resistance
   reverseDelaySec: 0.30, // hold brake at 0 speed for 0.3s before reversing
   maxSteerRad: 0.56, // ~32 deg visual wheel turn
-  turnRateBase: 2.35, // rad/s peak yaw responsiveness
-  steerLerpRate: 14.0, // steering smoothing
+  turnRateBase: 2.8, // rad/s peak yaw responsiveness
+  steerLerpRate: 22.0, // steering smoothing
+  steerSpeedDamping: 0.016, // steering attenuation per m/s
 };
 
 // Simulated shifts for the dashboard and engine sound. Acceleration stays continuous.
@@ -123,7 +124,7 @@ export function stepCarPhysics(prevState, input, dt) {
   // Ackermann-like arcade yaw rate: zero turn when parked, crisp at medium speed, stable at high speed
   const absSpeed = Math.abs(speed);
   const lowSpeedFactor = Math.min(1, absSpeed / 4.5);
-  const highSpeedDamping = 1 / (1 + absSpeed * 0.022);
+  const highSpeedDamping = 1 / (1 + absSpeed * CAR_SPECS.steerSpeedDamping);
   const directionSign = speed >= 0 ? 1 : -1;
   const yawRate =
     state.steerCurrent *

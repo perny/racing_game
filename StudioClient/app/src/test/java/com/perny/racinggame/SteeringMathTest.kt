@@ -29,13 +29,22 @@ class SteeringMathTest {
         assertEquals(28f, a.angleDeg, .001f)
         assertEquals(a.steer, b.steer, .001f)
     }
-    @Test fun deadZoneIsExactlyThreeDegrees() {
-        for (angle in listOf(-3.0, 0.0, 3.0))
+    @Test fun oneDegreeDeadZoneThenLinearSteering() {
+        for (angle in listOf(-1.0, 0.0, 1.0))
             assertEquals(0f, SteeringCalculator(1f).update(matrix(angle), 1).steer, .0001f)
-        assertTrue(SteeringCalculator(1f).update(matrix(4.0), 1).steer > 0)
+        val calc = SteeringCalculator(1f)
+        assertEquals(1f / 34f, calc.update(matrix(2.0), 1).steer, .0001f)
+        assertEquals(9f / 34f, calc.update(matrix(10.0), 1).steer, .0001f)
+        assertEquals(-.5f, calc.update(matrix(-18.0), 1).steer, .0001f)
     }
-    @Test fun fullLockSaturatesAtFortyFiveDegrees() {
-        for (angle in listOf(45.0, 80.0)) {
+    @Test fun defaultSmoothingRespondsQuicklyAndCentersImmediately() {
+        val calc = SteeringCalculator()
+        assertEquals(.6f, calc.update(matrix(35.0), 1).steer, .0001f)
+        assertEquals(.84f, calc.update(matrix(35.0), 1).steer, .0001f)
+        assertEquals(0f, calc.update(matrix(0.5), 1).steer, .0001f)
+    }
+    @Test fun fullLockSaturatesAtThirtyFiveDegrees() {
+        for (angle in listOf(35.0, 80.0)) {
             assertEquals(1f, SteeringCalculator(1f).update(matrix(angle), 1).steer, .001f)
             assertEquals(-1f, SteeringCalculator(1f).update(matrix(-angle), 1).steer, .001f)
         }

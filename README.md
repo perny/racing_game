@@ -22,7 +22,7 @@ APEX 是一个可本地运行的单人赛车 Demo。它把 Android 手机变成�
 
 ### 游戏特点
 
-- **手机就是方向盘**：基于旋转向量传感器解算转向，支持双向横屏、斜握和一键回正；中心 3° 死区减少抖动，45° 达到满舵。
+- **手机就是方向盘**：支持双向横屏、斜握和一键回正。左右各 1° 内保持直行，超过后转向力度随角度线性增加，35° 达到满舵。保持手机倾斜时，行驶中的车辆会持续转弯。
 - **双拇指盲操**：左右半屏独立多点触控，支持同时按住和跨中线滑动；双指同按时刹车优先。
 - **有反馈的街机驾驶**：前进极速 252 km/h，仪表和引擎声同步模拟 6 挡自动换挡。松开油门自然滑行，停稳后继续按住刹车 0.3 秒进入倒车，倒车上限为 45 km/h。
 - **完整驾驶画面**：低多边形赛道、红白路肩、护栏碰撞、追尾相机、车身侧倾与前轮转向动画，配合小地图、圈速、车速和实时输入仪表。
@@ -271,7 +271,7 @@ const next = stepCarPhysics(initial, { steer: 0.3, throttle: 1, brake: 0 }, 1 / 
 
 ### 扩展手柄或接入其他设备
 
-- 姿态映射、死区、指数曲线、近平放保护与回正逻辑位于 [`SteeringMath.kt`](StudioClient/app/src/main/java/com/perny/racinggame/sensor/SteeringMath.kt)。
+- 姿态映射、死区、线性转向、近平放保护与回正逻辑位于 [`SteeringMath.kt`](StudioClient/app/src/main/java/com/perny/racinggame/sensor/SteeringMath.kt)。
 - 踏板布局和多点触控位于 [`ControllerScreen.kt`](StudioClient/app/src/main/java/com/perny/racinggame/ui/ControllerScreen.kt)，震动逻辑位于同目录的 `HapticHelper.kt`。
 - 想接入其他控制器，可以实现上述 WebSocket 协议，以 `role=controller` 加入房间；请保留踏板松开事件、持续控制帧和心跳，避免触发失联制动。
 - 新增动作时，需要同时修改 Android 客户端、`roomHub.js` 的转发白名单和网页接收处理；不应把游戏物理重复实现到服务端。
@@ -308,7 +308,7 @@ cd StudioClient
 ./gradlew testDebugUnitTest assembleDebug lintDebug
 ```
 
-当前记录为 **20 项 Node 测试 + 10 项 Android JVM 测试通过**。覆盖网卡筛选、真实 WebSocket 配对与断线、非法帧、车辆状态机、倒车边界、信号超时、检查点、完整一圈，以及双向横屏/仰角数学和手机网络状态。
+当前记录为 **24 项 Node 测试 + 11 项 Android JVM 测试通过**。覆盖网卡筛选、真实 WebSocket 配对与断线、非法帧、极速与换挡、高速转向、倒车边界、信号超时、检查点、完整一圈，以及双向横屏、仰角、转向映射和手机网络状态。
 
 Android 15 真机已验证扫码发车、体感方向、踏板震动、双指制动、速度遥测和后台断连；详见 [验证记录](docs/verification.md)。额外的 Compose 真机触控自动化用例目前只完成编译验证，未计入上述通过数量。
 

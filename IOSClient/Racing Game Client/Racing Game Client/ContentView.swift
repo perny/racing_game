@@ -12,13 +12,15 @@ private final class Hardware {
         guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }
         motion.deviceMotionUpdateInterval = 0.02
         motion.startDeviceMotionUpdates(to: .main) { [weak race] sample, _ in
-            guard let gravity = sample?.gravity else { return }
+            guard let sample else { return }
+            let gravity = sample.gravity
             MainActor.assumeIsolated {
                 guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
                     .first(where: { $0.activationState == .foregroundActive }),
                       scene.interfaceOrientation.isLandscape else { return }
                 race?.steering.update(gravityX: gravity.x, gravityY: gravity.y,
-                                      notchOnLeft: scene.interfaceOrientation == .landscapeRight)
+                                      notchOnLeft: scene.interfaceOrientation == .landscapeRight,
+                                      timestamp: sample.timestamp)
             }
         }
     }
@@ -37,7 +39,7 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            if race.state == .driving {
+            if race.state == .driving || race.state == .reconnecting {
                 ControllerView(race: race, hasMotion: hardware.motion.isDeviceMotionAvailable)
             } else {
                 ScannerView(race: race)
@@ -49,11 +51,12 @@ struct ContentView: View {
         .onChange(of: phase, initial: true) { _, next in
             if next == .active {
                 hardware.start(race)
+                race.resume()
             } else {
                 hardware.stop()
                 // The local-network permission prompt temporarily makes the app inactive during pairing.
                 if race.state == .driving || next == .background {
-                    race.disconnect("已暂停驾驶，请重新扫码连接")
+                    race.suspend()
                 }
             }
         }

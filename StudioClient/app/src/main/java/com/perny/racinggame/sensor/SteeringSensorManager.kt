@@ -27,7 +27,7 @@ class SteeringSensorManager(context: Context, private val rotation: () -> Int) :
     fun recenter() { calculator.recenter(); mutableState.value = SteeringState() }
     override fun onSensorChanged(event: SensorEvent) {
         SensorManager.getRotationMatrixFromVector(matrix, event.values)
-        mutableState.value = calculator.update(matrix, rotation())
+        mutableState.value = calculator.update(matrix, rotation(), event.timestamp)
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 }

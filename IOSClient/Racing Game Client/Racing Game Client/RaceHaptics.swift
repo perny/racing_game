@@ -33,6 +33,14 @@ final class RaceHaptics {
         case "lap", "lap_complete":
             events = [pulse(intensity: 0.85, sharpness: 0.6, duration: 0.045),
                       pulse(intensity: 1, sharpness: 0.7, duration: 0.06, at: 0.12)]
+        case "go":
+            events = [pulse(intensity: 1, sharpness: 0.95, duration: 0.14)]
+        case "win":
+            events = [pulse(intensity: 0.65, sharpness: 0.45, duration: 0.05),
+                      pulse(intensity: 0.85, sharpness: 0.7, duration: 0.06, at: 0.12),
+                      pulse(intensity: 1, sharpness: 0.95, duration: 0.16, at: 0.25)]
+        case "lose":
+            events = [pulse(intensity: 0.9, sharpness: 0.2, duration: 0.26)]
         case "wall_hit":
             let now = ProcessInfo.processInfo.systemUptime
             guard now - lastImpact >= 0.1 else { return }

@@ -43,6 +43,17 @@ class SteeringMathTest {
         assertEquals(.84f, calc.update(matrix(35.0), 1).steer, .0001f)
         assertEquals(0f, calc.update(matrix(0.5), 1).steer, .0001f)
     }
+    @Test fun differentSensorRatesGiveTheSameResponseAfterEqualTime() {
+        for (interval in listOf(5_000_000L, 10_000_000L, 20_000_000L, 40_000_000L)) {
+            val calc = SteeringCalculator()
+            val initial = calc.update(matrix(35.0), 1, 0L)
+            assertEquals(.6f, initial.steer, .0001f)
+            for (t in interval until 40_000_000L step interval) calc.update(matrix(35.0), 1, t)
+            assertEquals(.936f, calc.update(matrix(35.0), 1, 40_000_000L).steer, .0001f)
+            calc.recenter()
+            assertEquals(-.6f, calc.update(matrix(0.0), 1, 900_000_000L).steer, .0001f)
+        }
+    }
     @Test fun fullLockSaturatesAtThirtyFiveDegrees() {
         for (angle in listOf(35.0, 80.0)) {
             assertEquals(1f, SteeringCalculator(1f).update(matrix(angle), 1).steer, .001f)

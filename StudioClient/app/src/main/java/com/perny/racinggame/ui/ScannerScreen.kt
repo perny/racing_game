@@ -2,6 +2,7 @@ package com.perny.racinggame.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.*
@@ -51,11 +52,16 @@ fun ScannerScreen(connection: RaceConnection, lifecycleOwner: LifecycleOwner, on
     var cameraError by remember { mutableStateOf<String?>(null) }
     var scanError by remember { mutableStateOf<String?>(null) }
     val busy = connection.state == ConnectionState.Connecting || connection.state == ConnectionState.WaitingForHost
-    val scanningEnabled by rememberUpdatedState(!busy && !manual)
+    var networkAllowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 37 ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) }
+    val requestNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { networkAllowed = it }
+    // Do not immediately reclaim the same seat if the QR is still in view after leaving.
+    var armed by remember(connection) { mutableStateOf(connection == RaceConnection()) }
+    val scanningEnabled by rememberUpdatedState(armed && !busy && !manual && networkAllowed)
     val connect by rememberUpdatedState(onConnect)
     val previewView = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FILL_CENTER } }
     val scanLock = remember { AtomicBoolean(false) }
-    LaunchedEffect(busy) { if (!busy) scanLock.set(false) }
+    LaunchedEffect(armed) { if (armed) scanLock.set(false) }
     LaunchedEffect(Unit) { if (!permission) permissionLauncher.launch(Manifest.permission.CAMERA) }
     DisposableEffect(permission, lifecycleOwner) {
         val disposed = AtomicBoolean(false)
@@ -77,7 +83,7 @@ fun ScannerScreen(connection: RaceConnection, lifecycleOwner: LifecycleOwner, on
                             if (raw != null) {
                                 try {
                                     val address = RaceWebSocketClient.normalizeAddress(raw)
-                                    if (scanLock.compareAndSet(false, true)) { scanError = null; connect(address) }
+                                    if (scanLock.compareAndSet(false, true)) { armed = false; scanError = null; connect(address) }
                                 } catch (_: IllegalArgumentException) { scanError = "请扫描赛车网页中的配对二维码" }
                             }
                         }
@@ -120,20 +126,26 @@ fun ScannerScreen(connection: RaceConnection, lifecycleOwner: LifecycleOwner, on
                 verticalArrangement = Arrangement.Center) {
                 Text("手机体感方向盘", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 25.sp)
                 Spacer(Modifier.height(12.dp))
-                Text("横握手机，对准电脑网页二维码即可发车。", color = Color(0xFFCCDAE7), fontSize = 15.sp)
+                Text("横握手机，扫描电脑上的单人或双人二维码。", color = Color(0xFFCCDAE7), fontSize = 15.sp)
                 Spacer(Modifier.height(12.dp))
                 Text("左手刹车 / 倒车\n右手油门 · 转动手机转向", color = Color(0xFFACBDCE), fontSize = 13.sp)
                 Spacer(Modifier.height(20.dp))
-                Text(scanError ?: connection.message, color = if (connection.state == ConnectionState.Error) Color(0xFFFFA1AB) else Color(0xFF56EDA0), fontSize = 14.sp)
+                Text(scanError ?: if (armed) "扫描电脑网页二维码" else connection.message, color = if (connection.state == ConnectionState.Error && !armed) Color(0xFFFFA1AB) else Color(0xFF56EDA0), fontSize = 14.sp)
                 if (busy) { Spacer(Modifier.height(12.dp)); LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Color(0xFF56EDA0)) }
                 Spacer(Modifier.height(14.dp))
-                OutlinedButton(onClick = { manual = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("手动输入地址", color = Color.White) }
+                if (networkAllowed && !busy && !armed && permission && cameraError == null)
+                    Button(onClick = { armed = true }, modifier = Modifier.fillMaxWidth()) { Text("重新扫码") }
+                if (!networkAllowed && Build.VERSION.SDK_INT >= 37) {
+                    Text("请允许访问本地网络以连接电脑", color = Color(0xFFFFA1AB), fontSize = 14.sp)
+                    OutlinedButton(onClick = { requestNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) },
+                        modifier = Modifier.fillMaxWidth()) { Text("允许本地网络", color = Color.White) }
+                } else OutlinedButton(onClick = { manual = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("手动输入地址", color = Color.White) }
                 if (busy) TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("取消连接", color = Color(0xFFFFA1AB)) }
                 Text("手机和电脑需连接同一 Wi-Fi", color = Color(0xFFACBDCE), fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
             }
         }
     }
-    if (manual) AddressDialog(onDismiss = { manual = false }, onConnect = { manual = false; onConnect(it) })
+    if (manual) AddressDialog(onDismiss = { manual = false }, onConnect = { manual = false; scanError = null; armed = false; onConnect(it) })
 }
 
 @Composable

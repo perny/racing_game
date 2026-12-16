@@ -12,8 +12,8 @@ import java.util.concurrent.TimeUnit
 
 class RaceWebSocketClientTest {
     @Test fun manualAddressUsesLatestAndQrPreservesRoom() {
-        assertEquals("ws://192.168.1.2:3000/ws?role=controller&room=latest", RaceWebSocketClient.normalizeAddress("192.168.1.2:3000"))
-        assertEquals("wss://race.test/ws?room=room-42&role=controller", RaceWebSocketClient.normalizeAddress("wss://race.test/ws?role=host&room=room-42"))
+        assertEquals("ws://192.168.1.2:3000/ws?room=latest&role=controller&v=2", RaceWebSocketClient.normalizeAddress("192.168.1.2:3000"))
+        assertEquals("wss://race.test/ws?room=room-42&role=controller&v=2", RaceWebSocketClient.normalizeAddress("wss://race.test/ws?role=host&room=room-42&token=injected&v=1"))
         assertThrows(IllegalArgumentException::class.java) { RaceWebSocketClient.normalizeAddress("ftp://race.test") }
     }
     @Test fun pairingControlEdgesPingAndHostDisconnect() {

@@ -19,7 +19,7 @@ struct ScannerView: View {
                 Color.black
                 if permission == .authorized, phase != .background {
                     CameraPreview { code in
-                        guard !busy, !manual, phase == .active, code != lastRead else { return }
+                        guard race.state == .scanning, !manual, phase == .active, code != lastRead else { return }
                         lastRead = code
                         guard controllerAddress(code) != nil else {
                             scanError = "请扫描赛车网页中的配对二维码"
@@ -52,7 +52,7 @@ struct ScannerView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("手机体感方向盘").font(.system(size: 25, weight: .bold))
-                        Text("横握手机，对准电脑网页二维码即可发车。").font(.system(size: 15))
+                        Text("横握手机，扫描电脑上的单人或双人二维码。").font(.system(size: 15))
                         Text("左手刹车 / 倒车\n右手油门 · 转动手机转向")
                             .foregroundStyle(secondaryInk).font(.system(size: 13))
                         Text(scanError ?? race.message)
@@ -63,8 +63,8 @@ struct ScannerView: View {
                             .frame(maxWidth: .infinity, minHeight: 40)
                             .overlay(Capsule().stroke(secondaryInk.opacity(0.7))).disabled(busy)
                         if busy { Button("取消连接") { race.disconnect() }.foregroundStyle(brakeRed) }
-                        if race.state == .failed {
-                            Button("重新扫码") { scanError = nil; lastRead = nil; race.disconnect("扫描电脑网页二维码") }
+                        if race.state == .failed || race.state == .disconnected {
+                            Button("重新扫码") { scanError = nil; lastRead = nil; race.scan() }
                                 .foregroundStyle(throttleGreen)
                         }
                         Text("手机和电脑需连接同一 Wi-Fi").font(.system(size: 11)).foregroundStyle(secondaryInk)

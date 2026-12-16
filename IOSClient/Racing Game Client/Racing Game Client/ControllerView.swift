@@ -43,6 +43,7 @@ private struct PedalSurface: UIViewRepresentable {
 private struct PedalPanel: View {
     let isBrake: Bool
     let pressed: Bool
+    let duel: Bool
     private var accent: Color { isBrake ? brakeRed : throttleGreen }
 
     var body: some View {
@@ -63,7 +64,10 @@ private struct PedalPanel: View {
                 Text(isBrake ? "BRAKE" : "THROTTLE").tracking(3).font(.system(size: 13))
                 Text(pressed ? "按住中" : (isBrake ? "停稳后继续按住 0.3 秒倒车" : "长按加速 · 松手滑行"))
                     .font(.system(size: 13)).foregroundStyle(.white).padding(.top, 10)
-            }.foregroundStyle(accent).padding(.top, 40)
+            }.foregroundStyle(accent)
+                .padding(.top, duel ? 0 : 40)
+                .padding(isBrake ? .trailing : .leading, duel ? 76 : 0)
+                .minimumScaleFactor(0.7).lineLimit(1)
         }.animation(.easeOut(duration: 0.12), value: pressed)
     }
 }
@@ -77,43 +81,68 @@ struct ControllerView: View {
             ZStack {
                 Color(red: 0.035, green: 0.051, blue: 0.075)
                 HStack(spacing: 0) {
-                    PedalPanel(isBrake: true, pressed: race.brake)
-                    PedalPanel(isBrake: false, pressed: race.throttle)
+                    PedalPanel(isBrake: true, pressed: race.brake, duel: race.player != nil)
+                    PedalPanel(isBrake: false, pressed: race.throttle, duel: race.player != nil)
                 }
                 Rectangle().fill(secondaryInk.opacity(0.3)).frame(width: 1)
-                PedalSurface { race.setPedals(throttle: $0, brake: $1) }
-            }.ignoresSafeArea()
-            VStack {
-                VStack(spacing: 0) {
-                    HStack(spacing: 14) {
-                        Text("\(race.speed) km/h").font(.system(size: 21, weight: .bold)).monospacedDigit()
-                        Text("\(race.rtt.map { "\($0) ms" } ?? "测速中")  ·  第 \(race.lap) 圈")
-                            .monospacedDigit().foregroundStyle(secondaryInk)
-                        Button("回正") { race.steering.recenter(); race.onHaptic?("pedal", 1) }
-                        Button("回起点") { race.resetCar() }
-                        Button("断开重扫") { race.disconnect() }.foregroundStyle(Color.pink)
-                    }.font(.system(size: 14)).frame(minHeight: 44)
-                    HStack(spacing: 10) {
-                        Text("左")
-                        Canvas { ctx, size in
-                            let mid = size.height / 2
-                            ctx.fill(Path(CGRect(x: 0, y: mid - 1.5, width: size.width, height: 3)),
-                                     with: .color(secondaryInk.opacity(0.4)))
-                            ctx.fill(Path(CGRect(x: size.width / 2, y: 0, width: 1, height: size.height)), with: .color(.white))
-                            let x = size.width * (0.5 + 0.48 * race.steering.value)
-                            ctx.fill(Path(ellipseIn: CGRect(x: x - 5, y: mid - 5, width: 10, height: 10)),
-                                     with: .color(race.steering.value < 0 ? brakeRed : throttleGreen))
-                        }.frame(height: 14)
-                        Text("右  \(Int(race.steering.degrees.rounded()))°").monospacedDigit()
-                    }.font(.system(size: 11)).foregroundStyle(secondaryInk).frame(width: 280)
+                if race.state == .driving {
+                    PedalSurface { race.setPedals(throttle: $0, brake: $1) }
                 }
-                .padding(.horizontal, 14).padding(.bottom, 7)
-                .background(panelInk.opacity(0.95), in: RoundedRectangle(cornerRadius: 18))
-                .padding(.top, 8)
-                Spacer()
-                Text(hasMotion ? "横握手机像方向盘一样左右转动 · 双指同按时刹车优先" : "此设备没有姿态传感器，无法体感转向")
-                    .font(.system(size: 13)).padding(.bottom, 8).allowsHitTesting(false)
+            }.ignoresSafeArea()
+            if let player = race.player {
+                DuelDashboard(race: race, player: player, hasMotion: hasMotion)
+            } else {
+                solo
             }
         }.foregroundStyle(.white).buttonStyle(.plain)
+    }
+
+    private var solo: some View {
+        VStack {
+            VStack(spacing: 0) {
+                HStack(spacing: 14) {
+                    Text("\(race.telemetry.speed) km/h").font(.system(size: 21, weight: .bold)).monospacedDigit()
+                    Text("\(race.rtt.map { "\($0) ms" } ?? "测速中")  ·  第 \(race.telemetry.lap) 圈")
+                        .monospacedDigit().foregroundStyle(secondaryInk)
+                    Button("回正") { race.steering.recenter(); race.onHaptic?("pedal", 1) }
+                    Button("回起点") { race.resetCar() }
+                    Button("断开重扫") { race.disconnect() }.foregroundStyle(Color.pink)
+                }.font(.system(size: 14)).frame(minHeight: 44)
+                SteeringBar(steering: race.steering).frame(width: 280)
+            }
+            .padding(.horizontal, 14).padding(.bottom, 7)
+            .background(panelInk.opacity(0.95), in: RoundedRectangle(cornerRadius: 18))
+            .padding(.top, 8)
+            Spacer()
+            Text(hasMotion ? "横握手机像方向盘一样左右转动 · 双指同按时刹车优先" : "此设备没有姿态传感器，无法体感转向")
+                .font(.system(size: 13)).padding(.bottom, 8).allowsHitTesting(false)
+        }
+    }
+}
+
+struct SteeringBar: View {
+    let steering: Steering
+    var accent: Color? = nil
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("左")
+            Canvas { ctx, size in
+                let mid = size.height / 2
+                ctx.fill(Path(CGRect(x: 0, y: mid - 1.5, width: size.width, height: 3)),
+                         with: .color(secondaryInk.opacity(0.4)))
+                ctx.fill(Path(CGRect(x: size.width / 2, y: 0, width: 1, height: size.height)), with: .color(.white))
+                let x = size.width * (0.5 + 0.45 * steering.value)
+                if let accent {
+                    let left = min(x, size.width / 2)
+                    let span = abs(x - size.width / 2)
+                    ctx.fill(Path(CGRect(x: left, y: mid - 1.5, width: span, height: 3)), with: .color(accent))
+                }
+                ctx.fill(Path(ellipseIn: CGRect(x: x - 5, y: mid - 5, width: 10, height: 10)),
+                         with: .color(accent ?? (steering.value < 0 ? brakeRed : throttleGreen)))
+            }.frame(height: 14)
+            if accent != nil { Text("右") }
+            else { Text("右  \(Int(steering.degrees.rounded()))°").monospacedDigit() }
+        }.font(.system(size: 11)).foregroundStyle(secondaryInk)
     }
 }

@@ -49,4 +49,40 @@ class ControllerTouchInstrumentedTest {
             assertEquals(PedalState(), pedals.value)
         }
     }
+
+    @Test fun duelLongPressAndCountdownPreload() {
+        val pedals = mutableStateOf(PedalState())
+        val telemetry = mutableStateOf(RaceTelemetry(lap = 2, laps = 3, rank = 1, phase = "countdown", countdown = 3, status = "准备"))
+        var resets = 0
+        var quits = 0
+        compose.setContent {
+            MaterialTheme {
+                ControllerScreen(SteeringState(), telemetry.value, pedals.value, true,
+                    onPedals = { throttle, brake -> pedals.value = PedalState(throttle, brake) },
+                    onRecenter = {}, onReset = { resets++ }, onDisconnect = { quits++ }, player = 2)
+            }
+        }
+        compose.onNodeWithText("第 1 名").assertIsDisplayed()
+        compose.onNodeWithText("2/3 圈").assertIsDisplayed()
+        compose.onNodeWithText("3").assertIsDisplayed()
+        compose.onNodeWithText("油门").performTouchInput { down(center) }
+        compose.runOnIdle {
+            assertTrue(pedals.value.throttle)
+            telemetry.value = telemetry.value.copy(phase = "racing", speedKmh = 123f)
+        }
+        compose.onNodeWithText("123").assertIsDisplayed()
+        compose.onNodeWithText("油门").performTouchInput { up() }
+        for (label in listOf("复位", "退出")) {
+            compose.onNodeWithText(label).performTouchInput { click() }
+            compose.runOnIdle { assertEquals(0, quits) }
+            compose.onNodeWithText(label).performTouchInput { down(center) }
+            Thread.sleep(950)
+            compose.onNodeWithText(label).performTouchInput { up() }
+        }
+        compose.runOnIdle {
+            assertEquals(1, resets)
+            assertEquals(1, quits)
+            assertEquals(PedalState(), pedals.value)
+        }
+    }
 }

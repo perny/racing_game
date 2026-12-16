@@ -4,7 +4,7 @@
 
 **把手机横过来，下一秒就是你的方向盘。**
 
-转动手机切入弯心，用左右拇指控制刹车和油门，在电脑屏幕上跑出自己的最佳圈速。
+独自挑战最佳圈速，或和朋友扫同一个码，在电脑上左右分屏竞速。
 
 [开始游戏](#开始游戏) · [游戏特点](#游戏特点) · [开发架构](#开发架构) · [二次开发](#二次开发) · [测试与验证](#测试与验证)
 
@@ -12,13 +12,29 @@
 
 ![APEX 真实驾驶画面：林间环线、追尾赛车、圈速、小地图与实时驾驶仪表](docs/images/gt3-solo.png)
 
-> **电脑负责赛道，手机负责驾驶。** 一台电脑、一部 Android 手机、同一个局域网，即可完成扫码配对、倒计时发车和体感驾驶。没有手机时，也可以直接使用键盘试玩。
+> **电脑负责赛道，手机负责驾驶。** 一台电脑、同一个局域网。单人可用手机或键盘，双人需要两台手机，Android 和 iPhone 可混用。
 
 ## 游戏介绍
 
-APEX 是一个可本地运行的单人赛车 Demo。它把 Android 手机变成一只横握的体感方向盘：**左右转动手机决定方向，左半屏刹车，右半屏加速**。电脑浏览器则负责呈现完整的 3D 赛道、车辆运动和驾驶仪表。
+APEX 在局域网内运行。把手机横过来，**左右转动手机决定方向，左半屏刹车，右半屏加速**。电脑浏览器则负责呈现完整的 3D 赛道、车辆运动和驾驶仪表。
 
 当前提供一条约 **1.26 km 的林间环线**，包含发车直道、高速弯和连续变向路段。沿途依次通过四个检查点，再冲过终点线，便会记录有效圈速。可以反复练习同一条路线，挑战自己的最佳成绩。
+
+### 双人竞速
+
+![双人分屏实测，左侧红色 01 号与右侧蓝色 02 号](docs/images/gt3-duel.png)
+
+1. 启动下方服务，打开 [双人竞速](http://localhost:3000/?mode=duel) 或点击首页的「双人竞速」。选择 1、3、5 圈，默认 3 圈。
+2. 两部手机打开 2.0 版 Racing Game Client，先后扫描同一个二维码。先加入的 P1 驾驶左屏红车，P2 驾驶右屏蓝车。第三台手机无法抢占席位。
+3. 双方连接正常后自动倒计时。允许预踩油门，GO 后起步。同场轻碰撞，先完成规定圈数者获胜。长按手机「复位」返回最近检查点，停车 2 秒。长按「退出」会弃权。
+4. 电脑按 Esc 暂停或继续。信号中断时冻结双方进度，30 秒内用原手机重连，统一倒计时后继续。首车冲线后另一位有 30 秒完赛。
+5. 结算页显示成绩和累计比分。「再来一局」免扫码并交换发车位。屏幕归属和车辆编号不变。返回大厅清空比分。
+
+| iPhone 15 · P1 | Android · P2 |
+| --- | --- |
+| ![iOS 双人手柄](docs/images/duel-ios.png) | ![Android 双人手柄](docs/images/duel-android.png) |
+
+两张手机截图来自同一局的不同时间点。[查看双车完赛结算](docs/images/duel-results.png)
 
 ### 游戏特点
 
@@ -28,9 +44,9 @@ APEX 是一个可本地运行的单人赛车 Demo。它把 Android 手机变成�
 - **APEX GT3** 采用 Blender 制作的双车涂装。单人和 P1 使用红色 01 号，P2 使用蓝色 02 号。Anthropic 与 OpenAI 字标用于虚构的游戏涂装。
 - **完整驾驶画面**：低多边形赛道、红白路肩、护栏碰撞、追尾相机、车身侧倾与前轮转向动画，配合小地图、圈速、车速和实时输入仪表。
 - **听得到，也感受得到**：WebAudio 合成引擎、倒计时和碰撞音效；手机提供踏板短震、撞墙与冲线反馈。
-- **扫码即可接管**：原生相机扫码后自动配对并触发 `3 → 2 → 1 → GO!`，也支持手动输入电脑地址。
+- **单人扫码即可接管**：原生相机扫码后自动配对并触发 `3 → 2 → 1 → GO!`，也支持手动输入电脑地址。
 - **本地运行、方便折腾**：Three.js 从本机托管，扫码模型内置于 APK；依赖准备完成后，游玩无需外部 CDN 或云服务。
-- **失联自动制动**：控制帧过期时自动刹停；手机断开、锁屏或退到后台后，网页重新显示配对入口。
+- **单人失联自动制动**：控制帧过期时自动刹停；手机断开、锁屏或退到后台后，网页重新显示配对入口。
 
 ### 实际界面
 
@@ -47,7 +63,7 @@ APEX 是一个可本地运行的单人赛车 Demo。它把 Android 手机变成�
 | 用途 | 需要准备 |
 | --- | --- |
 | 电脑运行游戏 | Node.js 与 npm；当前已验证 Node.js 22；支持 WebGL 的现代桌面浏览器 |
-| 手机体感驾驶 | Android 15 或更新版本，带姿态传感器；扫码需要摄像头权限，也可手动输入地址 |
+| 手机体感驾驶 | Android 15+ 或 iOS 18+ 的 iPhone，带姿态传感器；扫码需要摄像头权限，也可手动输入地址 |
 | 局域网连接 | 电脑与手机处于可相互访问的同一局域网；允许电脑上的赛车服务接收对应端口连接 |
 | 从源码构建 Android | Android Studio、Android SDK 37，以及项目指定的 JDK 25 工具链 |
 
@@ -95,7 +111,11 @@ adb install -r StudioClient/app/build/outputs/apk/debug/app-debug.apk
 
 > Android 工程保持 `minSdk = 35`、`compileSdk = 37`、`targetSdk = 37`。Gradle 守护进程的工具链在 [`gradle-daemon-jvm.properties`](StudioClient/gradle/gradle-daemon-jvm.properties) 中固定为 **JDK 25**。首次构建可能自动下载对应工具链与依赖；Android SDK 路径请在本机 Android Studio 或未纳入版本控制的 `local.properties` 中配置。
 
-### 4. 扫码、回正、发车
+### 4. 安装 iPhone 手柄
+
+使用 Xcode 打开 [Racing Game Client.xcodeproj](IOSClient/Racing%20Game%20Client/Racing%20Game%20Client.xcodeproj)，选择自己的开发团队和目标 iPhone，运行 Racing Game Client。首次连接时允许摄像头和本地网络访问。最低 iOS 18，支持双向横屏。iOS 工程和 Android、电脑端共同使用本 Git 仓库。
+
+### 5. 单人扫码、回正、发车
 
 1. 让电脑与手机连接同一 Wi-Fi，或处于可互通的局域网。
 2. 在电脑打开赛车网页；在手机打开 App，允许相机权限并横握手机。
@@ -107,7 +127,7 @@ adb install -r StudioClient/app/build/outputs/apk/debug/app-debug.apk
 
 **不要在手机上输入 `localhost:3000`**：它指向手机自身，不是电脑。
 
-### 操作速查
+### 单人操作速查
 
 | 操作 | 手机手柄 | 键盘 |
 | --- | --- | --- |
@@ -125,15 +145,15 @@ adb install -r StudioClient/app/build/outputs/apk/debug/app-debug.apk
 
 ## 开发架构
 
-项目由三个职责明确的部分组成。**车辆物理与圈速逻辑运行在浏览器内**，Node.js 服务负责静态资源、配对与消息转发，Android 负责采集输入和提供触觉反馈。
+项目由三个职责明确的部分组成。**车辆物理与圈速逻辑运行在浏览器内**，Node.js 服务负责静态资源、配对与消息转发，Android 和 iOS 负责采集输入和提供触觉反馈。
 
 ```mermaid
 flowchart LR
-    subgraph Phone[Android 原生手柄]
-        Camera[CameraX + ML Kit 扫码]
-        Sensor[旋转向量传感器]
-        Touch[Compose 多点触控]
-        Client[OkHttp WebSocket]
+    subgraph Phone[Android 或 iOS 原生手柄]
+        Camera[CameraX + ML Kit / AVFoundation]
+        Sensor[旋转向量 / Core Motion]
+        Touch[Compose / UIKit 多点触控]
+        Client[OkHttp / URLSession WebSocket]
         Haptic[震动与遥测界面]
         Camera --> Client
         Sensor --> Client
@@ -166,6 +186,7 @@ flowchart LR
 | 音频 | 原生 WebAudio 实时合成，无外部音频素材 |
 | 本地服务 | Node.js 内置 HTTP、`ws`、`qrcode` |
 | Android UI | Kotlin、Jetpack Compose |
+| iPhone | SwiftUI、Core Motion、AVFoundation、URLSessionWebSocketTask |
 | 扫码 | CameraX 1.4.2、ML Kit 17.3.0 内置模型 |
 | 实时通信 | OkHttp 4.12.0 WebSocket |
 | 构建与测试 | Gradle Wrapper、AGP 9.3.3、Node 内置测试、JUnit |
@@ -186,6 +207,9 @@ flowchart LR
 │   │   ├── models/apex-gt3.glb # 共享车体、轮组和两套涂装
 │   │   └── js/
 │   │       ├── main.js        # 渲染循环、镜头、输入与网络整合
+│   │       ├── duel.js        # 双车物理、同步计时、断线与胜负
+│   │       ├── duelScreen.js  # 入场、分屏仪表和结算
+│   │       ├── duelView.js    # 双镜头、特效和画质调节
 │   │       ├── raceCar.js     # GT3 装配、车身材质、动态效果和跟车镜头
 │   │       ├── raceSession.js # 配对、倒计时、驾驶、过期控制保护
 │   │       ├── carPhysics.js  # 纯函数车辆动力学
@@ -193,6 +217,7 @@ flowchart LR
 │   │       └── audio.js       # 引擎、倒计时、碰撞与冲线音效
 │   ├── test/                  # Node 协议、物理、会话与赛道测试
 │   └── package.json
+├── IOSClient/                 # iOS 工程及 Swift 联机测试
 ├── StudioClient/
 │   ├── app/src/main/java/com/perny/racinggame/
 │   │   ├── MainActivity.kt    # 扫码/驾驶状态与前后台生命周期
@@ -217,7 +242,7 @@ blender -b art/apex-gt3/v4/APEX-GT3-v4.blend --python-exit-code 1 -P art/apex-gt
 
 ### 房间与通信协议
 
-每个房间是一对 **网页 `host` + 手机 `controller`**，不是多人同场竞速。一台手机重新接管时，旧手柄会被断开；不同房间的输入相互隔离。
+单人房间允许新手柄接管。双人房间由一台网页主机管理两个独立席位，手机必须声明协议 v2。详见 [双人协议与公平性](docs/duel-protocol.md)。
 
 ```text
 网页：ws://<电脑IP>:<端口>/ws?role=host&room=<房间ID>
@@ -245,7 +270,7 @@ blender -b art/apex-gt3/v4/APEX-GT3-v4.blend --python-exit-code 1 -P art/apex-gt
 | `haptic`，`kind`、`intensity` | 网页 → 手机 | `wall_hit` / `lap_complete` 震动事件 |
 | `ping` / `pong`，`clientTs` | 客户端 ↔ 服务 | 应用层心跳与 RTT 估算 |
 
-手机收到 `paired` 且 `hostConnected=true` 后才进入驾驶；网页尚未打开时会等待 `host_connected`。网页连续 350 ms 没有收到新的手机控制帧时自动制动，服务另有 WebSocket 心跳检测。手机退到后台时主动释放踏板并断开连接。
+手机收到 `paired` 且 `hostConnected=true` 后才进入驾驶；网页尚未打开时会等待 `host_connected`。单人网页连续 350 ms 没有收到新的手机控制帧时自动制动，双人网页同步暂停，服务另有 WebSocket 心跳检测。手机退到后台时主动释放踏板并断开连接。
 
 ### HTTP 接口
 
@@ -283,7 +308,7 @@ const next = stepCarPhysics(initial, { steer: 0.3, throttle: 1, brake: 0 }, 1 / 
 - 姿态映射、死区、线性转向、近平放保护与回正逻辑位于 [`SteeringMath.kt`](StudioClient/app/src/main/java/com/perny/racinggame/sensor/SteeringMath.kt)。
 - 踏板布局和多点触控位于 [`ControllerScreen.kt`](StudioClient/app/src/main/java/com/perny/racinggame/ui/ControllerScreen.kt)，震动逻辑位于同目录的 `HapticHelper.kt`。
 - 想接入其他控制器，可以实现上述 WebSocket 协议，以 `role=controller` 加入房间；请保留踏板松开事件、持续控制帧和心跳，避免触发失联制动。
-- 新增动作时，需要同时修改 Android 客户端、`roomHub.js` 的转发白名单和网页接收处理；不应把游戏物理重复实现到服务端。
+- 新增动作时，需要同时修改 Android 和 iOS 客户端、`roomHub.js` 的转发白名单和网页接收处理；不应把游戏物理重复实现到服务端。
 
 ### 更换端口
 
@@ -317,9 +342,7 @@ cd StudioClient
 ./gradlew testDebugUnitTest assembleDebug lintDebug
 ```
 
-当前记录为 **24 项 Node 测试 + 11 项 Android JVM 测试通过**。覆盖网卡筛选、真实 WebSocket 配对与断线、非法帧、极速与换挡、高速转向、倒车边界、信号超时、检查点、完整一圈，以及双向横屏、仰角、转向映射和手机网络状态。
-
-Android 15 真机已验证扫码发车、体感方向、踏板震动、双指制动、速度遥测和后台断连；详见 [验证记录](docs/verification.md)。额外的 Compose 真机触控自动化用例目前只完成编译验证，未计入上述通过数量。
+macOS 可在仓库根目录运行 `node IOSClient/Tests/run.mjs` 验证 Swift 客户端和房间服务。安装 Playwright 和 Chromium 后，运行 `FULL_RACE=1 node Server/scripts/duel-smoke.mjs` 可验证浏览器双车整圈对战和再赛。详见 [验证记录](docs/verification.md)。
 
 ## 常见问题
 
@@ -341,11 +364,11 @@ Android 15 真机已验证扫码发车、体感方向、踏板震动、双指制
 
 **感觉有延迟？**
 
-优先使用信号稳定的同一局域网，减少网络拥塞。当前真机 Wi-Fi RTT 记录约为 24–54 ms，最后一次观察约 30 ms，尚未达到设计中的 `<15 ms` 目标。界面展示的是各客户端与服务之间的 RTT 估算，不是传感器到屏幕的端到端延迟保证。
+优先使用信号稳定的同一局域网，减少网络拥塞。早期单人真机 Wi-Fi RTT 记录约为 24–54 ms，最后一次观察约 30 ms，尚未达到设计中的 `<15 ms` 目标。界面展示的是各客户端与服务之间的 RTT 估算，不是传感器到屏幕的端到端延迟保证。
 
 ## 项目边界与开源说明
 
-- 当前是**局域网单人 Demo**，不是联网多人竞技系统；没有账号、排行榜服务或云端存储。
+- 当前支持**局域网单人计时和双人竞速**；没有账号、排行榜服务或云端存储。
 - Android 允许明文 `ws://` 局域网通信，服务尚无鉴权、TLS 或公网部署配置。如要扩展为互联网服务，需要先补齐相应边界。
 - 发布源码时，请将 `node_modules/`、`.gradle/`、`build/`、`local.properties`、签名密钥及本机配置排除在版本控制之外；`docs/images/` 应随 README 一起提交，保证 GitHub 上的截图可见。
 - 当前安装包为 Debug 构建；面向正式发布时，应由维护者自行配置 Release 签名，并通过 GitHub Releases 分发 APK。

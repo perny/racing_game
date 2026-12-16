@@ -20,6 +20,7 @@ import com.perny.racinggame.network.*
 import com.perny.racinggame.sensor.SteeringSensorManager
 import com.perny.racinggame.ui.*
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 class MainActivity : ComponentActivity() {
     private lateinit var steeringSensor: SteeringSensorManager
@@ -35,7 +36,10 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         steeringSensor = SteeringSensorManager(this) { display?.rotation ?: Surface.ROTATION_90 }
-        raceClient = RaceWebSocketClient()
+        val savedSeat = savedInstanceState?.getString("endpoint")?.let {
+            DuelSeat(it.toHttpUrl(), savedInstanceState.getString("token").orEmpty(), savedInstanceState.getInt("player"))
+        }
+        raceClient = RaceWebSocketClient(seat = savedSeat, restoreSession = savedInstanceState?.getBoolean("resumeDuel") == true)
         haptics = HapticHelper(this)
         raceClient.onHaptic = { kind, intensity -> haptics.event(kind, intensity) }
         lifecycleScope.launch {
@@ -56,7 +60,9 @@ class MainActivity : ComponentActivity() {
                 val steering by steeringSensor.state.collectAsState()
                 val telemetry by raceClient.telemetry.collectAsState()
                 val pedals by raceClient.pedals.collectAsState()
-                if (connection.state == ConnectionState.Connected) {
+                if (connection.state == ConnectionState.Reconnecting) {
+                    ReconnectingScreen(connection.player, raceClient::disconnect)
+                } else if (connection.state == ConnectionState.Connected) {
                     ControllerScreen(steering, telemetry, pedals, steeringSensor.available,
                         onPedals = { throttle, brake ->
                             val previous = raceClient.pedals.value
@@ -65,14 +71,28 @@ class MainActivity : ComponentActivity() {
                         },
                         onRecenter = { steeringSensor.recenter(); haptics.pedal() },
                         onReset = { raceClient.resetCar(); haptics.pedal() },
-                        onDisconnect = { raceClient.disconnect() })
+                        onDisconnect = raceClient::quit, player = connection.player)
                 } else ScannerScreen(connection, this@MainActivity, raceClient::connect, { raceClient.disconnect() })
             }
         }
     }
-    override fun onResume() { super.onResume(); steeringSensor.start() }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val (seat, active) = raceClient.savedSession()
+        if (seat != null) {
+            outState.putString("endpoint", seat.endpoint.toString())
+            outState.putString("token", seat.token)
+            outState.putInt("player", seat.player)
+            outState.putBoolean("resumeDuel", active)
+        }
+    }
+    override fun onResume() {
+        super.onResume()
+        steeringSensor.start()
+        raceClient.resumeDriving()
+    }
     override fun onPause() {
-        raceClient.disconnect("已暂停驾驶，请重新扫码连接")
+        raceClient.suspendDriving()
         steeringSensor.stop()
         haptics.cancel()
         super.onPause()

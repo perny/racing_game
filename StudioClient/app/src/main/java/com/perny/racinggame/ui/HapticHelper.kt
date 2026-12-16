@@ -11,11 +11,20 @@ class HapticHelper(context: Context) {
     fun pedal() { if (vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)) }
     @Synchronized fun event(kind: String, intensity: Float) {
         val now = SystemClock.elapsedRealtime()
-        if (!vibrator.hasVibrator() || now - lastImpact < 100) return
-        lastImpact = now
-        if (kind == "lap" || kind == "lap_complete")
-            vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK))
-        else vibrator.vibrate(VibrationEffect.createOneShot((25 + intensity * 75).toLong(), (60 + intensity * 195).toInt().coerceIn(1, 255)))
+        if (!vibrator.hasVibrator()) return
+        val effect = when (kind) {
+            "lap", "lap_complete" -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
+            "go" -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
+            "win" -> VibrationEffect.createWaveform(longArrayOf(0, 50, 65, 50, 65, 140), -1)
+            "lose" -> VibrationEffect.createOneShot(210, 115)
+            "wall_hit" -> {
+                if (now - lastImpact < 100) return
+                lastImpact = now
+                VibrationEffect.createOneShot((25 + intensity * 75).toLong(), (60 + intensity * 195).toInt().coerceIn(1, 255))
+            }
+            else -> return
+        }
+        vibrator.vibrate(effect)
     }
     fun cancel() { vibrator.cancel() }
 }

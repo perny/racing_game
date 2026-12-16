@@ -10,7 +10,7 @@
 
 </div>
 
-![APEX 真实驾驶画面：林间环线、追尾赛车、圈速、小地图与实时驾驶仪表](docs/images/gameplay.png)
+![APEX 真实驾驶画面：林间环线、追尾赛车、圈速、小地图与实时驾驶仪表](docs/images/gt3-solo.png)
 
 > **电脑负责赛道，手机负责驾驶。** 一台电脑、一部 Android 手机、同一个局域网，即可完成扫码配对、倒计时发车和体感驾驶。没有手机时，也可以直接使用键盘试玩。
 
@@ -25,6 +25,7 @@ APEX 是一个可本地运行的单人赛车 Demo。它把 Android 手机变成�
 - **手机就是方向盘**：支持双向横屏、斜握和一键回正。左右各 1° 内保持直行，超过后转向力度随角度线性增加，35° 达到满舵。保持手机倾斜时，行驶中的车辆会持续转弯。
 - **双拇指盲操**：左右半屏独立多点触控，支持同时按住和跨中线滑动；双指同按时刹车优先。
 - **有反馈的街机驾驶**：前进极速 252 km/h，仪表和引擎声同步模拟 6 挡自动换挡。松开油门自然滑行，停稳后继续按住刹车 0.3 秒进入倒车，倒车上限为 45 km/h。
+- **APEX GT3** 采用 Blender 制作的双车涂装。单人和 P1 使用红色 01 号，P2 使用蓝色 02 号。Anthropic 与 OpenAI 字标用于虚构的游戏涂装。
 - **完整驾驶画面**：低多边形赛道、红白路肩、护栏碰撞、追尾相机、车身侧倾与前轮转向动画，配合小地图、圈速、车速和实时输入仪表。
 - **听得到，也感受得到**：WebAudio 合成引擎、倒计时和碰撞音效；手机提供踏板短震、撞墙与冲线反馈。
 - **扫码即可接管**：原生相机扫码后自动配对并触发 `3 → 2 → 1 → GO!`，也支持手动输入电脑地址。
@@ -182,11 +183,13 @@ flowchart LR
 │   ├── public/
 │   │   ├── index.html         # 配对页与驾驶 HUD
 │   │   ├── styles.css
+│   │   ├── models/apex-gt3.glb # 共享车体、轮组和两套涂装
 │   │   └── js/
 │   │       ├── main.js        # 渲染循环、镜头、输入与网络整合
+│   │       ├── raceCar.js     # GT3 装配、车身材质、动态效果和跟车镜头
 │   │       ├── raceSession.js # 配对、倒计时、驾驶、过期控制保护
 │   │       ├── carPhysics.js  # 纯函数车辆动力学
-│   │       ├── track.js       # 赛道/车辆模型、护栏碰撞、检查点与圈速
+│   │       ├── track.js       # 赛道、备用赛车、护栏碰撞、检查点与圈速
 │   │       └── audio.js       # 引擎、倒计时、碰撞与冲线音效
 │   ├── test/                  # Node 协议、物理、会话与赛道测试
 │   └── package.json
@@ -204,7 +207,13 @@ flowchart LR
 └── dist/                      # 本地 APK 构建交付目录
 ```
 
-网页没有额外打包步骤。修改 `Server/public/` 后刷新浏览器即可；修改 `Server/src/` 后需重启 Node 服务。Three.js 通过 `/vendor/three/` 从 `Server/node_modules/three/build/` 提供，不依赖 CDN。
+网页没有额外打包步骤。修改 `Server/public/` 后刷新浏览器即可；修改 `Server/src/` 后需重启 Node 服务。Three.js 与 GLTFLoader 通过 `/vendor/three/` 和 `/vendor/three/addons/` 由本机提供。模型加载失败时，网页会切换到备用赛车。
+
+游戏直接加载仓库内的 GLB。修改第四版车型后，可在仓库根目录用 Blender 5.2 重新导出。命令仅更新游戏模型，保留原始场景。
+
+```sh
+blender -b art/apex-gt3/v4/APEX-GT3-v4.blend --python-exit-code 1 -P art/apex-gt3/v4/export_game.py
+```
 
 ### 房间与通信协议
 

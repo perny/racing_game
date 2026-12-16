@@ -174,7 +174,7 @@ export function createLapTracker() {
   };
 }
 
-const CHECKPOINT_GATES = [0.2, 0.45, 0.7, 0.9];
+export const CHECKPOINT_GATES = [0.2, 0.45, 0.7, 0.9];
 
 export function updateLapProgress(prevTracker, progressT, dt, timerActive) {
   const tracker = {
@@ -423,13 +423,49 @@ export function populateTrackScene(scene, circuit) {
   return group;
 }
 
-export function buildRaceCarMesh() {
+function addRaceLivery(body, player, paintMat) {
+  const white = new THREE.MeshBasicMaterial({color: 0xfffdf2});
+  const stripes = new THREE.InstancedMesh(new THREE.PlaneGeometry(), white, 8);
+  const part = new THREE.Object3D();
+  let id = 0;
+  for (const x of [-0.51, -0.31]) {
+    for (const [y, z, length] of [[0.845, -1.365, 1.31], [1.21, 0.22, 1.85], [0.845, 1.635, 0.98], [1.23, 2.02, 0.42]]) {
+      part.position.set(x, y, z);
+      part.rotation.x = -Math.PI / 2;
+      part.scale.set(x < -0.4 ? 0.22 : 0.075, length, 1);
+      part.updateMatrix();
+      stripes.setMatrixAt(id++, part.matrix);
+    }
+  }
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.39, 0.065, 1.86), paintMat);
+  roof.position.set(0, 1.17, 0.22);
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d');
+  ctx.textAlign = 'center';
+  ctx.font = 'italic 900 160px Arial, sans-serif';
+  ctx.fillStyle = '#fffef2';
+  ctx.fillText('0' + player, 124, 137);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const number = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.92), new THREE.MeshBasicMaterial({map, alphaTest: 0.4}));
+  number.position.set(0.18, 1.21, 0.22);
+  number.rotation.x = -Math.PI / 2;
+  const rear = number.clone();
+  rear.position.set(0, 0.57, 2.13);
+  rear.rotation.x = 0;
+  rear.scale.set(0.5, 0.33, 1);
+  body.add(roof, stripes, number, rear);
+}
+
+export function buildRaceCarMesh(player) {
   const root = new THREE.Group();
   const bodyTiltGroup = new THREE.Group();
   root.add(bodyTiltGroup);
 
   const paintMat = new THREE.MeshStandardMaterial({
-    color: 0xe53935,
+    color: player === 2 ? 0x1975ff : player === 1 ? 0xff2828 : 0xe53935,
     metalness: 0.45,
     roughness: 0.28,
   });
@@ -483,6 +519,10 @@ export function buildRaceCarMesh() {
   const rightTail = new THREE.Mesh(tailGeo, brakeLightMat);
   rightTail.position.set(0.58, 0.64, 2.14);
   bodyTiltGroup.add(leftTail, rightTail);
+  if (player) {
+    brakeLightMat.emissive.setHex(0xd31008);
+    addRaceLivery(bodyTiltGroup, player, paintMat);
+  }
 
   // 4 wheels (front pivots steer around Y, wheel cylinders spin around X)
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x12151c, roughness: 0.85 });
@@ -519,4 +559,108 @@ export function buildRaceCarMesh() {
     wheelMeshes,
     brakeLightMat,
   };
+}
+
+// Supplemental track fittings live in a separate group for split-screen races.
+function signMaterial(width, height, draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas.getContext('2d'));
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({map, toneMapped: false});
+}
+
+export function buildDuelScenery(circuit) {
+  const root = new THREE.Group();
+  const grid = new THREE.Group();
+  const {x, z, heading} = circuit.startPose;
+  grid.position.set(x, 0, z);
+  grid.rotation.y = -heading;
+  root.add(grid);
+
+  const banner = signMaterial(2048, 144, ctx => {
+    ctx.fillStyle = '#13211e';
+    ctx.fillRect(0, 0, 2048, 144);
+    ctx.font = 'italic 900 106px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    for (const side of [-1, 1]) {
+      const center = 1024 + side * 231;
+      ctx.fillStyle = side < 0 ? '#fe433c' : '#278dff';
+      ctx.fillRect(1024 + side * 512 - 512, 132, 1024, 12);
+      ctx.fillStyle = '#f4f3e9';
+      ctx.fillText('APEX', center, 103);
+      for (let i = 0; i < 24; i++) {
+        ctx.fillRect(1024 + side * (459 + i * 24), 20 + i % 2 * 24, 24, 24);
+        ctx.fillRect(1024 + side * (459 + i * 24), 68 + i % 2 * 24, 24, 24);
+      }
+    }
+  });
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(20.4, 1.45), banner);
+  face.position.set(0, 6.7, 0.46);
+  grid.add(face);
+
+  const white = new THREE.MeshBasicMaterial({color: 0xfffef6});
+  const black = new THREE.MeshStandardMaterial({color: 0x10171a});
+  const lamps = Array.from({length: 3}, () => new THREE.MeshBasicMaterial({toneMapped: false}));
+  const lens = new THREE.CircleGeometry(0.25, 20);
+  const housing = new THREE.BoxGeometry(2.5, 0.83, 0.55);
+  const marks = new THREE.InstancedMesh(new THREE.PlaneGeometry(), white, 12);
+  const mark = new THREE.Object3D();
+  mark.rotation.x = -Math.PI / 2;
+  let id = 0;
+  for (const lane of [-2.3, 2.3]) {
+    const box = new THREE.Mesh(housing, black);
+    box.position.set(lane, 5.58, 0);
+    grid.add(box);
+    lamps.forEach((material, i) => {
+      const light = new THREE.Mesh(lens, material);
+      light.position.set(lane + (i - 1) * 0.77, 5.58, 0.285);
+      grid.add(light);
+    });
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) {
+        mark.position.set(lane + 1.52 * side, 0.04, end * 2.18);
+        mark.scale.set(0.09, 1.26, 1);
+        mark.updateMatrix();
+        marks.setMatrixAt(id++, mark.matrix);
+      }
+      mark.position.set(lane, 0.04, 2.79 * side);
+      mark.scale.set(3.12, 0.09, 1);
+      mark.updateMatrix();
+      marks.setMatrixAt(id++, mark.matrix);
+    }
+  }
+  grid.add(marks);
+
+  // Place a sequence of chevrons along the outside of each braking zone.
+  const bends = [0.196, 0.276, 0.368, 0.463, 0.544, 0.619, 0.796, 0.93];
+  const arrows = signMaterial(512, 128, ctx => {
+    ctx.fillStyle = '#15201c';
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.strokeStyle = '#ddf86d';
+    ctx.lineWidth = 32;
+    for (let x = 32; x < 512; x += 128) {
+      ctx.beginPath();
+      ctx.moveTo(x, 7);
+      ctx.lineTo(x + 65, 64);
+      ctx.lineTo(x, 121);
+      ctx.stroke();
+    }
+  });
+  const boards = new THREE.InstancedMesh(new THREE.PlaneGeometry(5.2, 1.3), arrows, bends.length * 3);
+  const board = new THREE.Object3D();
+  bends.forEach((t, i) => {
+    const direction = t === 0.544 ? -1 : 1;
+    for (let j = 0; j < 3; j++) {
+      const s = circuit.samples[Math.round((t + j * 0.009) * circuit.sampleCount)];
+      board.position.set(s.x - s.rightX * direction * 11, 1.56, s.z - s.rightZ * direction * 11);
+      board.rotation.set(0, -s.heading + direction * 0.82, direction < 0 ? Math.PI : 0, 'YXZ');
+      board.updateMatrix();
+      boards.setMatrixAt(i * 3 + j, board.matrix);
+    }
+  });
+  root.add(boards);
+  return {root, lamps};
 }

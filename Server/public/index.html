@@ -5,26 +5,60 @@
   <meta name="theme-color" content="#131a17"><title>APEX / 体感赛车</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ddf86d' d='M32 4 60 60H44L32 35 20 60H4Z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/styles.css">
-  <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+  <link rel="stylesheet" href="/duel.css">
+  <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
 </head>
 <body>
   <canvas id="game" aria-label="3D 环形赛车赛道"></canvas>
   <div class="vignette" aria-hidden="true"></div>
   <header class="topbar">
     <a class="wordmark" href="/" aria-label="APEX 赛车首页"><svg viewBox="0 0 30 28" aria-hidden="true"><path d="M15 1 29 27H21L15 15 9 27H1Z" fill="currentColor"/></svg> APEX<span>体感赛车</span></a>
-    <div class="top-actions"><span id="connection" class="connection"><i></i>等待手机接入</span><span id="latency" class="latency">— ms</span><button id="reset" title="重置赛车 (R)">重置 <kbd>R</kbd></button><button id="mute" aria-pressed="false" title="开关音效">音效：开</button><button id="pair-toggle">连接手机</button></div>
+    <div class="top-actions"><span id="connection" class="connection"><i></i>等待手机接入</span><span id="latency" class="latency">— ms</span><button id="pause" class="hidden">暂停 <kbd>Esc</kbd></button><button id="restart" class="hidden">重新开始</button><button id="lobby" class="hidden">返回大厅</button><button id="reset" title="重置赛车 (R)">重置 <kbd>R</kbd></button><button id="mute" aria-pressed="false" title="开关音效">音效：开</button><button id="pair-toggle">连接手机</button></div>
   </header>
   <main>
     <section id="pairing" class="pairing" aria-label="连接手机方向盘">
       <div class="intro"><h1>弯道，<br>由你掌控<span>。</span></h1><p>把手机变成方向盘。<br>横握、转动，在每个弯心找到自己的节奏。</p><div class="circuit-caption"><span class="track-line"></span><div><strong>林间环线</strong><small id="track-length">封闭赛道 · 自由计时</small></div></div></div>
       <div class="pair-card">
+        <div class="modes" role="group" aria-label="游戏模式">
+          <button id="solo-mode" aria-pressed="true">单人计时</button>
+          <button id="duel-mode" aria-pressed="false">双人竞速</button>
+        </div>
         <div class="card-title"><h2>准备发车</h2><span class="live-dot">等待配对</span></div>
         <p class="pair-copy">打开手机上的赛车 App，横握扫码连接。</p>
         <div class="qr-wrap"><img id="qr" alt="手机 App 扫描此二维码连接方向盘" width="204" height="204"><span id="qr-loading">正在生成二维码…</span></div>
         <div class="network-label"><span>手机与电脑需连接同一网络</span><button id="refresh-network" title="重新获取网卡地址">刷新</button></div>
         <div id="networks" class="networks" aria-label="局域网地址"></div><p id="pair-error" role="status" class="pair-error"></p>
+        <div class="duel-only">
+          <div class="lap-choice" role="group" aria-label="比赛圈数">
+            <strong>比赛圈数</strong><button data-laps="1">1 圈</button><button data-laps="3" aria-pressed="true">3 圈</button><button data-laps="5">5 圈</button>
+          </div>
+          <div class="seats"><span><b>P1</b> <em>等待扫码</em></span><span><b>P2</b> <em>等待扫码</em></span></div>
+          <p id="grid-hint" role="status">两台手机连齐后自动倒计时</p>
+        </div>
         <div class="howto"><div><b>左手</b><span>按住刹车 · 停稳后倒车</span></div><div><b>右手</b><span>按住加速 · 松开滑行</span></div><div><b>转向</b><span>左右转动手机 · 35° 满舵</span></div></div>
         <button id="keyboard" class="start-button">先用键盘试驾 <span aria-hidden="true">→</span></button><small class="key-help">W / S 油门与刹车　A / D 转向</small>
+      </div>
+    </section>
+    <section id="split" class="hidden" aria-label="双人竞速"></section>
+    <template id="driver-hud">
+      <article class="driver">
+        <div class="rank-box">
+          <strong class="number"></strong><b class="place"></b><span class="lap-count"></span>
+          <div class="duel-time"></div><div class="gap"></div>
+        </div>
+        <canvas width="220" height="230" aria-label="赛道位置"></canvas>
+        <div class="duel-input"><span></span><meter min="-1" max="1" value="0" aria-label="方向"></meter></div>
+        <div class="duel-speed"><b></b><small>KM/H</small></div>
+        <div class="flag"></div>
+      </article>
+    </template>
+    <section class="duel-overlay hidden" id="intermission" role="status">
+      <div><small>APEX　/　双人竞速</small><h2></h2><p></p><img class="hidden" alt="原手机重扫恢复比赛"><button id="resume">继续比赛</button></div>
+    </section>
+    <section class="duel-overlay hidden" id="results" aria-label="比赛结算">
+      <div><small>林间环线　 /　 双人竞速</small><h2></h2><p></p>
+        <table><thead><tr><th>累计胜场</th><th>P1</th><th>P2</th></tr></thead><tbody></tbody></table>
+        <div class="result-actions"><button id="leave">返回大厅</button><button id="again">再来一局　→</button></div>
       </div>
     </section>
     <div id="countdown" class="countdown" role="status" aria-live="polite"></div>

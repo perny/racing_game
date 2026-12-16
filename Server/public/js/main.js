@@ -1,14 +1,18 @@
 import * as THREE from 'three';
-import {createCircuitData,populateTrackScene,buildRaceCarMesh,resolveTrackCollision,createLapTracker,updateLapProgress} from './track.js';
-import {createCarState,stepCarPhysics,getDriveReadout,CAR_SPECS} from './carPhysics.js';
+import {createCircuitData,populateTrackScene,resolveTrackCollision,createLapTracker,updateLapProgress} from './track.js';
+import {createCarState,stepCarPhysics,getDriveReadout} from './carPhysics.js';
 import {RaceAudioEngine} from './audio.js';
 import {RaceSession} from './raceSession.js';
+import {DuelScreen} from './duelScreen.js';
+import {loadRaceCars,updateRaceCar,chaseCamera} from './raceCar.js';
 
+const createCar = await loadRaceCars();
 const $=id=>document.getElementById(id);
 const race=new RaceSession();
 const circuit=createCircuitData();
 const audio=new RaceAudioEngine();
-const room=sessionStorage.getItem('apex-room')||`apex-${Array.from(crypto.getRandomValues(new Uint32Array(2)), n=>n.toString(16)).join('')}`;
+let duel, retry;
+let room=sessionStorage.getItem('apex-room')||`apex-${Array.from(crypto.getRandomValues(new Uint32Array(2)), n=>n.toString(16)).join('')}`;
 sessionStorage.setItem('apex-room',room);
 let car=createCarState(circuit.startPose), lap=createLapTracker();
 let ws, connected=false, hostOnline=false, endpoints=[], selectedAddress='', lastBeat=0, lastTelemetry=0;
@@ -22,7 +26,7 @@ $('track-length').textContent=`${(circuit.totalLength/1000).toFixed(2)} km · �
 
 function notify(text){$('toast').textContent=text;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),3500);}
 function send(msg){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify(msg));}
-function resetCar(resetLap=true){car=createCarState(circuit.startPose);if(resetLap)lap=createLapTracker();cameraSnap=true;}
+function resetCar(resetLap=true){car=createCarState(circuit.startPose);if(resetLap)lap=createLapTracker();chase.snap=true;}
 function begin(source){resetCar();if(source==='controller')race.pair(performance.now());else race.keyboard(performance.now());lastCountdown='';goUntil=0;updateMode();}
 function updateMode(){
   const pairing=race.mode==='pairing';
@@ -35,11 +39,46 @@ function updateMode(){
 }
 function setConnection(text,online=false){$('connection').innerHTML=`<i></i><span></span>`;$('connection').lastElementChild.textContent=text;$('connection').classList.toggle('online',online);}
 function disconnected(message){connected=false;race.disconnect();keys.clear();$('countdown').textContent='';lastCountdown='';goUntil=0;setConnection(message);$('latency').textContent='— ms';updateMode();}
+function switchMode(enabled) {
+  if (!!duel.race===enabled) return;
+  clearTimeout(retry);
+  ws?.close();
+  hostOnline=false;
+  connected=false;
+  keys.clear();
+  race.disconnect();
+  updateMode();
+  resetCar();
+  duel.setMode(enabled);
+  room=(enabled?'duel-':'apex-')+Array.from(crypto.getRandomValues(new Uint32Array(2)), n=>n.toString(16)).join('');
+  if (!enabled) sessionStorage.setItem('apex-room',room);
+  $('qr').style.display='none';
+  $('qr-loading').style.display='block';
+  $('networks').replaceChildren();
+  setConnection('连接服务中…');
+  connectHost();
+  refreshNetworks();
+}
+$('duel-mode').onclick=()=>switchMode(true);
+document.querySelector('.wordmark').addEventListener('click',e=>{
+  if(duel?.race){ e.preventDefault(); $('lobby').click(); }
+});
 function connectHost(){
-  ws=new WebSocket(`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/ws?role=host&room=${encodeURIComponent(room)}`);
-  ws.addEventListener('open',()=>{hostOnline=true;lastBeat=performance.now();setConnection('等待手机接入');});
+  ws=new WebSocket(`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/ws?role=host&room=${encodeURIComponent(room)}&mode=${duel.race?'duel':'solo'}`);
+  const socket=ws;
+  ws.addEventListener('open',()=>{if(socket!==ws)return;hostOnline=true;lastBeat=performance.now();if(duel.race)duel.count=null;else setConnection('等待手机接入');});
   ws.addEventListener('message',event=>{
+    if(socket!==ws)return;
     let msg;try{msg=JSON.parse(event.data);}catch{return;}
+    if(duel.race && msg.type==='room_ready' && msg.mode!=='duel') {
+      switchMode(false);
+      notify('当前服务版本过旧，请重启 Node 服务后再进入双人竞速');
+      return;
+    }
+    if(duel.race && msg.type!=='pong') {
+      duel.message(msg,performance.now());
+      return;
+    }
     if(msg.type==='room_ready'&&msg.controllerConnected){connected=true;setConnection('手机已连接',true);begin('controller');}
     if(msg.type==='controller_connected'){connected=true;setConnection('手机已连接',true);begin('controller');}
     if(msg.type==='controller_disconnected'){disconnected('手机已断开');notify('手机已断开，赛车自动刹停。重新扫码即可接管。');}
@@ -51,22 +90,33 @@ function connectHost(){
     if(msg.type==='pong'){lastBeat=performance.now();$('latency').textContent=`${Math.max(0,Math.round(Date.now()-msg.clientTs))} ms`;}
   });
   ws.addEventListener('close',event=>{
+    if(socket!==ws)return;
+    if(duel.race) {
+      duel.setMode(false);
+      resetCar();
+      room=sessionStorage.getItem('apex-room');
+      refreshNetworks();
+      notify('主机连接已中断，本局作废。请重新选择双人竞速。');
+    }
     hostOnline=false;disconnected(event.code===4000?'此房间已在其他窗口打开':'服务连接中断');
-    if(event.code!==4000)setTimeout(connectHost,1200);
+    if(event.code!==4000)retry=setTimeout(connectHost,1200);
     else $('pair-error').textContent='请刷新此页创建连接，或使用另一窗口继续驾驶。';
   });
   ws.addEventListener('error',()=>{setConnection('正在重连服务…');});
 }
 async function refreshNetworks(){
+  const requested=room;
   $('refresh-network').disabled=true;
   try{
     const response=await fetch(`/api/network-info?room=${encodeURIComponent(room)}`);
     if(!response.ok)throw new Error('network');
-    endpoints=(await response.json()).endpoints;
+    const info=await response.json();
+    if(requested!==room)return;
+    endpoints=info.endpoints;
     if(!endpoints.length)throw new Error('empty');
     if(!endpoints.some(e=>e.address===selectedAddress))selectedAddress=endpoints[0].address;
     renderNetworks();$('pair-error').textContent='';
-  }catch{$('pair-error').textContent='无法获取连接地址。检查服务是否启动，然后点击刷新。';$('qr-loading').textContent='暂时无法生成二维码';}
+  }catch{if(requested!==room)return;$('pair-error').textContent='无法获取连接地址。检查服务是否启动，然后点击刷新。';$('qr-loading').textContent='暂时无法生成二维码';}
   finally{$('refresh-network').disabled=false;}
 }
 function renderNetworks(){
@@ -78,23 +128,27 @@ function renderNetworks(){
   const endpoint=endpoints.find(e=>e.address===selectedAddress);
   if(endpoint){$('qr').src=endpoint.qrDataUrl;$('qr').style.display='block';$('qr-loading').style.display='none';}
 }
-$('keyboard').onclick=()=>{audio.ensureContext();if(connected){notify('手机已连接，请使用手机操控');return;}begin('keyboard');setConnection('键盘试驾中',true);};
-$('reset').onclick=()=>{audio.ensureContext();resetCar();notify('赛车已回到起点');};
+$('keyboard').onclick=()=>{if(duel.race)return;audio.ensureContext();if(connected){notify('手机已连接，请使用手机操控');return;}begin('keyboard');setConnection('键盘试驾中',true);};
+$('reset').onclick=()=>{if(duel.race)return;audio.ensureContext();resetCar();notify('赛车已回到起点');};
 $('mute').onclick=()=>{const muted=audio.toggleMute();$('mute').textContent=`音效：${muted?'关':'开'}`;$('mute').setAttribute('aria-pressed',String(muted));};
 $('refresh-network').onclick=refreshNetworks;
 $('pair-toggle').onclick=()=>{if(connected){notify('请在手机上点击「断开重扫」');return;}race.disconnect();updateMode();setConnection('等待手机接入');};
 window.addEventListener('pointerdown',()=>audio.ensureContext(),{once:true});
 window.addEventListener('keydown',event=>{
+  if(duel.race){
+    if(event.key==='Escape'&&!event.repeat)duel.togglePause();
+    return;
+  }
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(event.key))event.preventDefault();
   keys.add(event.key.toLowerCase());if(event.key.toLowerCase()==='r'&&!event.repeat){resetCar();notify('赛车已回到起点');}audio.ensureContext();
 });
 window.addEventListener('keyup',event=>keys.delete(event.key.toLowerCase()));
 window.addEventListener('blur',()=>keys.clear());
-document.addEventListener('visibilitychange',()=>{keys.clear();if(document.hidden){car.speed=0;race.lastControl=-Infinity;}});
+document.addEventListener('visibilitychange',()=>{keys.clear();if(document.hidden){duel?.race?.pause(true,performance.now());car.speed=0;race.lastControl=-Infinity;}});
 window.addEventListener('pagehide',()=>ws?.close());
 
-let renderer, scene, camera, carMesh, cameraSnap=true;
-const cameraTarget=new THREE.Vector3();
+let renderer, scene, camera, carMesh;
+const chase={target:new THREE.Vector3(),snap:true,yaw:0,offset:0,shake:0};
 const sparks=Array.from({length:30},()=>({x:0,y:-10,z:0,vx:0,vy:0,vz:0,life:0}));
 let sparkGeometry;
 function initScene(){
@@ -103,10 +157,11 @@ function initScene(){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
   scene=new THREE.Scene();scene.background=new THREE.Color(0xa9b9ae);scene.fog=new THREE.Fog(0xa9b9ae,130,700);
-  camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,1200);
+  camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.2,1200);
+  chase.camera=camera;
   scene.add(new THREE.HemisphereLight(0xe4f1e7,0x526346,2.4));
   const sun=new THREE.DirectionalLight(0xffe4b3,3.1);sun.position.set(-100,180,-120);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;sun.shadow.camera.far=450;sun.shadow.normalBias=.04;scene.add(sun,sun.target);
-  populateTrackScene(scene,circuit);carMesh=buildRaceCarMesh();scene.add(carMesh.root);
+  populateTrackScene(scene,circuit);carMesh=createCar(1);scene.add(carMesh.root);
   // Trackside pit structures and seating give the opening straight a distinct landmark.
   const start=circuit.startPose;
   const concrete=new THREE.MeshStandardMaterial({color:0x6f7c73,roughness:.9});
@@ -157,7 +212,13 @@ function updateHud(input,now,{speedKmh,gear,speedRatio,rpmRatio}){
   drawMap();
 }
 function frame(now){
-  const dt=Math.min(.05,(now-lastTick)/1000);lastTick=now;race.tick(now);
+  const dt=Math.min(.05,(now-lastTick)/1000);lastTick=now;
+  if (duel.race) {
+    duel.frame(now,dt);
+    requestAnimationFrame(frame);
+    return;
+  }
+  race.tick(now);
   let input=race.input(now);
   if(race.source==='keyboard'&&race.mode==='racing')input={steer:(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),throttle:keys.has('w')||keys.has('arrowup')?1:0,brake:keys.has('s')||keys.has('arrowdown')?1:0};
   const safety=race.safeStop(now)||document.hidden;
@@ -174,20 +235,19 @@ function frame(now){
   if(countdown&&countdown!==lastCountdown){$('countdown').textContent=countdown;$('countdown').classList.remove('pop');void $('countdown').offsetWidth;$('countdown').classList.add('pop');audio.playCountdownBeep(false);lastCountdown=countdown;}
   if(race.mode==='racing'&&lastCountdown){lastCountdown='';goUntil=now+850;$('countdown').textContent='GO!';audio.playCountdownBeep(true);}
   if(!countdown&&now>goUntil)$('countdown').textContent='';
-  carMesh.root.position.set(car.x,.035,car.z);carMesh.root.rotation.y=-car.heading;carMesh.bodyTiltGroup.rotation.z=car.bodyRoll;
-  carMesh.frontPivots.forEach(p=>p.rotation.y=-car.steerCurrent*CAR_SPECS.maxSteerRad);carMesh.wheelMeshes.forEach(w=>w.rotation.x=-car.wheelSpin);carMesh.brakeLightMat.emissiveIntensity=input.brake?4:.6;
-  const pos=new THREE.Vector3(car.x,0,car.z);
+  updateRaceCar(carMesh,car,safety ? {...input,brake:1} : input,dt,{snap:chase.snap,reduced});
   if(race.mode==='pairing'){
     orbit+=reduced?0:dt*.035;
-    const angle=.55+Math.sin(orbit)*.35;
-    const desired=new THREE.Vector3(car.x-Math.sin(car.heading+angle)*24,10,car.z+Math.cos(car.heading+angle)*24);
-    camera.position.lerp(desired,cameraSnap?1:1-Math.exp(-dt*2));cameraTarget.copy(pos).add(new THREE.Vector3(0,1.1,0));camera.lookAt(cameraTarget);
+    const angle=car.heading+2.42+Math.sin(orbit)*.22;
+    const distance=Math.max(9.2,16/camera.aspect);
+    camera.position.set(car.x-Math.sin(angle)*distance,3.65,car.z+Math.cos(angle)*distance);
+    camera.lookAt(car.x,.93,car.z);
+    camera.fov=53;
+    camera.updateProjectionMatrix();
+    chase.snap=false;
   }else{
-    const dist=10.5+Math.min(2,Math.abs(car.speed)*.025);
-    const desired=new THREE.Vector3(car.x-Math.sin(car.heading)*dist,5.2,car.z+Math.cos(car.heading)*dist);
-    camera.position.lerp(desired,cameraSnap?1:1-Math.exp(-dt*6));cameraTarget.set(car.x+Math.sin(car.heading)*7,1.25,car.z-Math.cos(car.heading)*7);camera.lookAt(cameraTarget);
+    chaseCamera(chase,car,camera.aspect,dt,reduced);
   }
-  cameraSnap=false;const targetFov=58+(reduced?0:Math.min(10,Math.abs(car.speed)*.16));camera.fov+=(targetFov-camera.fov)*(1-Math.exp(-dt*3));camera.updateProjectionMatrix();
   const sun=scene.userData.sun;sun.position.set(car.x-100,180,car.z-120);sun.target.position.set(car.x,0,car.z);sun.target.updateMatrixWorld();
   const positions=sparkGeometry.attributes.position;
   sparks.forEach((p,i)=>{p.life-=dt;if(p.life>0){p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vy-=14*dt;}positions.setXYZ(i,p.x,p.life>0?p.y:-10,p.z);});positions.needsUpdate=true;
@@ -199,6 +259,14 @@ function frame(now){
   renderer.render(scene,camera);requestAnimationFrame(frame);
 }
 // Read-only state makes integration checks inspect actual gameplay rather than UI text alone.
-Object.defineProperty(window,'apexDebug',{get:()=>({mode:race.mode,source:race.source,connected,hostOnline,room,car:{...car},lap:{...lap},fps,controls:{...race.controls}})});
-try{initScene();updateMode();connectHost();refreshNetworks();requestAnimationFrame(frame);}catch(error){console.error(error);showFatal('无法启动 3D 画面。请使用支持 WebGL 的浏览器，并开启图形加速后重试。');}
+Object.defineProperty(window,'apexDebug',{get:()=>duel?.race ? {
+  mode:duel.race.phase,source:'duel',room,hostOnline,quality:duel.view.quality,elapsed:duel.race.elapsed,
+  players:duel.race.players.map((p,i)=>({...duel.race.telemetry(i),model:duel.view.drivers[i].mesh.root.name,car:{...p.car},online:p.online})),
+}:({model:carMesh?.root.name,mode:race.mode,source:race.source,connected,hostOnline,room,car:{...car},lap:{...lap},fps,controls:{...race.controls}})});
+try{initScene();
+  duel=new DuelScreen({renderer,scene,circuit,carMesh,createCar,audio,reduced,notify,send,setConnection,fmtTime,
+    trackLabel:$('track-length').textContent,exit:()=>switchMode(false)});
+  if(new URLSearchParams(location.search).get('mode')==='duel') switchMode(true);
+  else {updateMode();connectHost();refreshNetworks();}
+  requestAnimationFrame(frame);}catch(error){console.error(error);showFatal('无法启动 3D 画面。请使用支持 WebGL 的浏览器，并开启图形加速后重试。');}
 setInterval(()=>{if(ws?.readyState===WebSocket.OPEN){if(performance.now()-lastBeat>4500){ws.close();return;}send({type:'ping',clientTs:Date.now()});}},1000);

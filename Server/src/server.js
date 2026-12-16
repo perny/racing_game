@@ -11,6 +11,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
 const THREE_BUILD_DIR = path.resolve(__dirname, '../node_modules/three/build');
 
+const THREE_ADDONS_DIR = path.resolve(__dirname, '../node_modules/three/examples/jsm');
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -18,6 +20,7 @@ const MIME_TYPES = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.glb': 'model/gltf-binary',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
 };
@@ -99,6 +102,11 @@ export async function createRacingServer({ port = Number(process.env.PORT) || 30
         'Cache-Control': 'no-store',
       });
       res.end(JSON.stringify({ room, port: actualPort, endpoints }));
+      return;
+    }
+
+    if (reqUrl.pathname.startsWith('/vendor/three/addons/')) {
+      await serveStaticFile(res, THREE_ADDONS_DIR, reqUrl.pathname.slice('/vendor/three/addons'.length));
       return;
     }
 

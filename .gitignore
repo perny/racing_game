@@ -28,6 +28,30 @@ local.properties
 *.iml
 captures/
 
+# Xcode user preferences and build products. Keep shared project files.
+xcuserdata/
+*.xcuserstate
+DerivedData/
+*.xcarchive/
+*.ipa
+*.dSYM/
+*.dSYM.zip
+
+# Blender backups and generated review images. Keep editable production assets.
+*.blend[0-9]*
+*.blend@
+__pycache__/
+*.py[cod]
+/art/apex-gt3/**/previews/
+/art/apex-gt3/**/before/
+/art/apex-gt3/**/compare.html
+
+# Superseded GT3 studies. The original unversioned directory holds v1.
+/art/apex-gt3/APEX-GT3.blend
+/art/apex-gt3/apex.py
+/art/apex-gt3/v2/
+/art/apex-gt3/v3/
+
 # Secrets and local environment (keep safe example templates)
 .env
 .env.*

@@ -10,7 +10,7 @@
 
 </div>
 
-![APEX 真实驾驶画面：林间环线、追尾赛车、圈速、小地图与实时驾驶仪表](docs/images/gt3-solo.png)
+![鹰林环形赛车场发车直道、维修楼与主看台](docs/images/falkenwald/grid.jpg)
 
 > **电脑负责赛道，手机负责驾驶。** 一台电脑、同一个局域网。单人可用手机或键盘，双人需要两台手机，Android 和 iPhone 可混用。
 
@@ -18,11 +18,25 @@
 
 APEX 在局域网内运行。把手机横过来，**左右转动手机决定方向，左半屏刹车，右半屏加速**。电脑浏览器则负责呈现完整的 3D 赛道、车辆运动和驾驶仪表。
 
-当前提供一条约 **1.26 km 的林间环线**，包含发车直道、高速弯和连续变向路段。沿途依次通过四个检查点，再冲过终点线，便会记录有效圈速。可以反复练习同一条路线，挑战自己的最佳成绩。
+**Falkenwald Ring · 鹰林环形赛车场** 全长 4.32 km，16 个弯，65 m 高差。初夏下午四点，一场阵雨刚过。驶出维修区旁的直道，经过山脊、林间连续弯和谷底村庄。雨水逐渐蒸发，行车线先恢复抓地力。
+
+单人练习按三个赛段计时。依次通过四个检查点并正向冲线后结算圈速。越界圈保留记录，不更新个人最佳。浏览器在本地保存最佳成绩、各赛段最佳和沿途时间差。回放保存在当前页面内存中，刷新后清空。
+
+| 一号弯 | GT3 驾驶舱 |
+| --- | --- |
+| ![单人计时](docs/images/falkenwald/solo.jpg) | ![方向盘、仪表及后视画面](docs/images/falkenwald/cockpit.jpg) |
+
+### 视角、摄影与回放
+
+单人按 **C** 依次切换近距追尾、远距追尾、引擎盖和驾驶舱，按住 **B** 后视，按 **H** 切换精简、纯净和完整仪表。双人使用 **1 / 2** 分别切换左右视角，新版手机也有视角、后视和 HUD 按钮。大厅设置可调整画质、分屏自动调节、座椅和驾驶舱视野。
+
+按 **Esc** 暂停单人驾驶，查看分段成绩、理论最佳和当前页面的最佳圈回放。首次完赛前可以回看本圈。双人比赛结束后从结算页进入回放。支持 0.25 到 4 倍速、时间轴拖动、转播机位和 **V** 切换跟拍车辆。[查看双人回放界面](docs/images/falkenwald/replay.png)
+
+单人驾驶或回放中按 **P** 进入摄影。双人也可从结算页进入。鼠标左键环绕，右键调整朝向，滚轮改焦距，WASD 移动，Q / E 升降，Shift 加速。调整焦距、光圈、对焦距离、曝光和倾角后可导出 3840 × 2160 PNG。
 
 ### 双人竞速
 
-![双人分屏实测，左侧红色 01 号与右侧蓝色 02 号](docs/images/gt3-duel.png)
+![双人分屏实测，左侧红色 01 号与右侧蓝色 02 号](docs/images/falkenwald/duel.jpg)
 
 1. 启动下方服务，打开 [双人竞速](http://localhost:3000/?mode=duel) 或点击首页的「双人竞速」。选择 1、3、5 圈，默认 3 圈。
 2. 两部手机打开 2.0 版 Racing Game Client，先后扫描同一个二维码。先加入的 P1 驾驶左屏红车，P2 驾驶右屏蓝车。第三台手机无法抢占席位。
@@ -32,9 +46,9 @@ APEX 在局域网内运行。把手机横过来，**左右转动手机决定方�
 
 | iPhone 15 · P1 | Android · P2 |
 | --- | --- |
-| ![iOS 双人手柄](docs/images/duel-ios.png) | ![Android 双人手柄](docs/images/duel-android.png) |
+| ![iOS 双人手柄](docs/images/falkenwald/iphone.png) | ![Android 双人手柄](docs/images/falkenwald/android.png) |
 
-两张手机截图来自同一局的不同时间点。[查看双车完赛结算](docs/images/duel-results.png)
+两张截图来自同一局的不同时间点。[查看电脑分屏](docs/images/falkenwald/devices.jpg) · [查看真机操作方法和测试范围](docs/verification.md#双手机联调)
 
 ### 游戏特点
 
@@ -42,7 +56,7 @@ APEX 在局域网内运行。把手机横过来，**左右转动手机决定方�
 - **双拇指盲操**：左右半屏独立多点触控，支持同时按住和跨中线滑动；双指同按时刹车优先。
 - **有反馈的街机驾驶**：前进极速 252 km/h，仪表和引擎声同步模拟 6 挡自动换挡。松开油门自然滑行，停稳后继续按住刹车 0.3 秒进入倒车，倒车上限为 45 km/h。
 - **APEX GT3** 采用 Blender 制作的双车涂装。单人和 P1 使用红色 01 号，P2 使用蓝色 02 号。Anthropic 与 OpenAI 字标用于虚构的游戏涂装。
-- **完整驾驶画面**：低多边形赛道、红白路肩、护栏碰撞、追尾相机、车身侧倾与前轮转向动画，配合小地图、圈速、车速和实时输入仪表。
+- **赛道环境**包含有高差和横坡的路面、起伏路肩、缓冲区、防护网、计时塔、车库与有顶看台。高画质开启局部动态阴影、湿地倒影和维修楼主窗实时反射，极致画质增加近景玻璃透射与云层采样。[本地打开七组同机位对照](docs/track-comparison.html) · [查看美术制作与素材来源](art/falkenwald/README.md)
 - **听得到，也感受得到**：WebAudio 合成引擎、倒计时和碰撞音效；手机提供踏板短震、撞墙与冲线反馈。
 - **单人扫码即可接管**：原生相机扫码后自动配对并触发 `3 → 2 → 1 → GO!`，也支持手动输入电脑地址。
 - **本地运行、方便折腾**：Three.js 从本机托管，扫码模型内置于 APK；依赖准备完成后，游玩无需外部 CDN 或云服务。
@@ -52,9 +66,9 @@ APEX 在局域网内运行。把手机横过来，**左右转动手机决定方�
 
 | 电脑端：扫码配对 | 手机端：体感方向盘 |
 | :---: | :---: |
-| ![电脑配对页：扫码入口与局域网地址切换](docs/images/pairing.png) | ![Android 原生手柄：左红刹车、右绿油门、速度与转向角](docs/images/controller.png) |
+| ![电脑配对页：扫码入口与局域网地址切换](docs/images/falkenwald/lobby.jpg) | ![Android 原生手柄：左红刹车、右绿油门、速度与转向角](docs/images/controller.png) |
 
-截图来自项目实际运行画面。手机端截图中的速度与延迟为当时的真实遥测值。
+配对页使用文档示例地址。请扫描自己电脑上生成的二维码。手机端为早期版本的实测画面。
 
 ## 开始游戏
 
@@ -86,7 +100,7 @@ npm start --prefix Server
 
 ### 3. 安装 Android 手柄
 
-如果拿到的是已经构建好的 `APEX-debug.apk`，将其安装到手机即可。本地交付包位于 `dist/APEX-debug.apk`；仅下载源码时，也可以自行构建：
+新版 Android 调试包位于本地 `dist/APEX-Falkenwald-debug.apk`。从源码构建可运行下列命令。
 
 ```sh
 cd StudioClient
@@ -136,7 +150,7 @@ adb install -r StudioClient/app/build/outputs/apk/debug/app-debug.apk
 | 倒车 | 停稳后继续按住左半屏 0.3 秒 | 停稳后继续按住 `S` / `↓` |
 | 转向 | 左右转动手机 | `A` / `D`，或 `←` / `→` |
 | 滑行 | 松开两侧踏板 | 松开加速、刹车键 |
-| 回起点 | 顶部「回起点」 | `R`，或网页「重置」 |
+| 回起点 | 「回起点」 | `R` |
 | 校准方向 | 顶部「回正」 | — |
 | 退出手机驾驶 | 顶部「断开重扫」 | — |
 | 开关音效 | 电脑网页上的音效按钮 | — |
@@ -182,7 +196,7 @@ flowchart LR
 | 模块 | 技术与实现 |
 | --- | --- |
 | 网页渲染 | Three.js、原生 ES Modules、HTML/CSS、Canvas 小地图 |
-| 赛车逻辑 | 纯 JavaScript 车辆状态机、闭合 Catmull–Rom 样条赛道、顺序检查点 |
+| 赛车逻辑 | 纯 JavaScript 车辆状态机、直线与圆弧相切的闭合路线、纵断面和横坡、顺序检查点 |
 | 音频 | 原生 WebAudio 实时合成，无外部音频素材 |
 | 本地服务 | Node.js 内置 HTTP、`ws`、`qrcode` |
 | Android UI | Kotlin、Jetpack Compose |
@@ -213,6 +227,15 @@ flowchart LR
 │   │       ├── raceCar.js     # GT3 装配、车身材质、动态效果和跟车镜头
 │   │       ├── raceSession.js # 配对、倒计时、驾驶、过期控制保护
 │   │       ├── carPhysics.js  # 纯函数车辆动力学
+│   │       ├── valley.js      # 日光、地形、植被、反射与空气透视
+│   │       ├── meadow.js      # 近景植被与村落
+│   │       ├── roadScene.js   # 湿路面、路肩、护栏、防护网和标记
+│   │       ├── paddock.js     # 维修楼、控制塔、看台和人员
+│   │       ├── lobby.js       # 大厅机位与小地图投影
+│   │       ├── timing.js      # 分段、个人最佳与时间差
+│   │       ├── cabin.js       # 驾驶舱仪表和后视画面
+│   │       ├── director.js    # 轨迹记录与回放
+│   │       ├── photo.js       # 摄影和多次采样
 │   │       ├── track.js       # 赛道、备用赛车、护栏碰撞、检查点与圈速
 │   │       └── audio.js       # 引擎、倒计时、碰撞与冲线音效
 │   ├── test/                  # Node 协议、物理、会话与赛道测试
@@ -299,9 +322,9 @@ const next = stepCarPhysics(initial, { steer: 0.3, throttle: 1, brake: 0 }, 1 / 
 
 ### 制作新赛道或车辆
 
-修改 [`track.js`](Server/public/js/track.js) 的 `CONTROL_POINTS` 和赛道宽度，调整闭合样条；`populateTrackScene()` 构建场景，`buildRaceCarMesh()` 构建赛车，`resolveTrackCollision()` 约束护栏碰撞，`updateLapProgress()` 负责顺序检查点计圈。
+修改 [track.js](Server/public/js/track.js) 中的 `LAYOUT` 和 `PROFILE` 来调整弯道及坡度。`populateTrackScene()` 构建赛道，`resolveTrackCollision()` 约束护栏碰撞，`updateLapProgress()` 负责计圈。车辆由 [raceCar.js](Server/public/js/raceCar.js) 加载 v4 模型，缺失时使用备用几何。
 
-更换线路后，应同步检查发车位置、护栏宽度与 [`main.js`](Server/public/js/main.js) 中的小地图坐标映射、赛道旁建筑和路标位置。新增车辆外观应继续保留前轮、车身侧倾和刹车灯的更新接口。
+更换线路后，应同步检查发车位置、护栏宽度与 [lobby.js](Server/public/js/lobby.js) 中的小地图坐标映射、赛道旁建筑和路标位置。新增车辆外观应继续保留前轮、车身侧倾和刹车灯的更新接口。
 
 ### 扩展手柄或接入其他设备
 

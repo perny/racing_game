@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>鹰林环形赛车场 · 同机位对照</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0e1317;color:#edf1f4;margin:0 auto;padding:3vh 3vw;max-width:1560px;font:16px/1.6 system-ui,sans-serif}
+header,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+header,footer{justify-content:space-between}
+header small{color:#c4e17e;font:bold 12px monospace;letter-spacing:.17em}
+h1{font-size:clamp(20px,2.5vw,32px);margin:0}
+nav{margin:1rem 0}
+button{border:1px solid #404b54;background:#192127;border-radius:4px;color:inherit;font:inherit;font-size:14px;cursor:pointer;padding:.38em 1em}
+button[aria-pressed=true]{color:#131a1c;background:#dafa78;border-color:transparent;font-weight:650}
+figure{position:relative;margin:0;aspect-ratio:16/9;background:#1c2227;overflow:hidden;--cut:50%}
+img,input{width:100%;height:100%;position:absolute;inset:0;margin:0}
+#old{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+input{opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:2px solid #dafa78}
+mark{position:absolute;top:12px;left:12px;padding:3px 10px;font-size:12px;background:#10171dce;color:white}
+mark+mark{left:auto;right:12px}
+i{position:absolute;top:0;bottom:0;width:2px;background:white;left:var(--cut);box-shadow:0 0 8px #0006}
+i:before{content:"◂  ▸";white-space:pre;position:absolute;top:50%;transform:translate(-50%,-50%);font:20px/40px system-ui;text-align:center;background:#fff;color:#12171a;width:40px;border-radius:50%}
+p{margin:.7em 0}
+a{color:#dafa78}
+footer{font-size:13px;color:#adbac5}
+</style>
+<header><h1>鹰林环形赛车场 · 同机位对照</h1><small>FALKENWALD / 2560 × 1440</small></header>
+<nav aria-label="机位"></nav>
+<figure>
+<img id="new" alt="优化后的游戏实拍"><img id="old" alt="优化前的游戏实拍">
+<mark>优化前</mark><mark>优化后</mark><i></i>
+<input type="range" value="50" aria-label="左右滑动对比画面">
+</figure>
+<p aria-live="polite"></p>
+<footer><span>拖动分界线，或用左右方向键比较。两侧均为 Chrome 实时渲染截图，极致画质。</span>
+<a href="https://www.redbullring.com/en/location/pit-building/">查看红牛环官方参考照片 ↗</a></footer>
+<script>
+const views=[
+  ['aerial','山谷俯视','林下的阴影随树群疏密变化，浅色阔叶树沿林缘生长。注意村落和赛道之间留出的草甸。'],
+  ['descent','下坡','观察弯心上方的山坡。中景林线把路旁的高树和远山连接起来。'],
+  ['grid','发车直道','透过起终点横幅下方，观察第一弯外侧的树冠和林间空地。'],
+  ['glazing','维修楼','看二层窗户里的白色阶梯、顶棚桁架和起终点横幅。倒影随镜头移动，透过窗户还能看到桌椅。'],
+  ['crew','维修车库','比较头盔、护目镜、肩部剪裁、手套和膝盖。背景补充了分段计时屏和轮胎侧壁。'],
+  ['marshal','赛道工作人员','对讲机随手臂一起转动。隔着防护网也能辨认耳罩、反光带和胸牌。'],
+  ['stands','看台','小组分散在空座之间，观众有交臂、拍照和前倾等不同姿势。']
+];
+const get=s=>document.querySelector(s);
+const slider=get('input');
+slider.oninput=()=>get('figure').style.setProperty('--cut',slider.value+'%');
+for(const [key,name,description] of views){
+  const button=document.createElement('button');
+  button.textContent=name;
+  button.onclick=()=>{
+    for(const b of get('nav').children)b.setAttribute('aria-pressed',String(b===button));
+    const base='images/falkenwald/comparison/'+key;
+    get('#old').src=base+'-before.jpg';
+    get('#new').src=base+'-after.jpg';
+    get('p').textContent=description;
+    slider.value=50;slider.oninput();
+  };
+  get('nav').append(button);
+}
+get('button').click();
+</script>
+</html>

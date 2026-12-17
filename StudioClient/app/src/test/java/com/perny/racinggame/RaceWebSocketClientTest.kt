@@ -58,6 +58,15 @@ class RaceWebSocketClientTest {
             assertNotNull(edge)
             assertEquals(1, edge!!.getInt("throttle"))
             assertEquals(1, edge!!.getInt("brake"))
+            client.viewAction(ViewAction.CycleCamera)
+            client.viewAction(ViewAction.RearOn)
+            client.viewAction(ViewAction.RearOn)
+            client.viewAction(ViewAction.RearOff)
+            client.viewAction(ViewAction.CycleHud)
+            await { frames.any { it.optString("action") == "cycle_hud" } }
+            assertEquals(listOf("cycle_camera", "rear_on", "rear_off", "cycle_hud"),
+                frames.filter { it.optString("type") == "action" }.map { it.getString("action") })
+            assertEquals(PedalState(true, true), client.pedals.value)
             remote.send("{\"type\":\"telemetry\",\"speedKmh\":142,\"lap\":2}")
             await { client.telemetry.value.speedKmh == 142f }
             assertEquals(2, client.telemetry.value.lap)
@@ -68,8 +77,10 @@ class RaceWebSocketClientTest {
             client.resetCar()
             await { frames.any { it.optString("action") == "reset_car" } }
             client.setPedals(throttle = true, brake = false)
+            client.viewAction(ViewAction.RearOn)
             remote.send("{\"type\":\"host_disconnected\"}")
             await { client.connection.value.state == ConnectionState.Disconnected }
+            await { frames.any { it.optString("action") == "rear_off" } }
             assertFalse(client.pedals.value.throttle)
             assertFalse(client.pedals.value.brake)
         } finally { client.close(); server.shutdown() }

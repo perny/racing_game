@@ -71,6 +71,10 @@ class MainActivity : ComponentActivity() {
                         },
                         onRecenter = { steeringSensor.recenter(); haptics.pedal() },
                         onReset = { raceClient.resetCar(); haptics.pedal() },
+                        onViewAction = {
+                            raceClient.viewAction(it)
+                            if (it != ViewAction.RearOff) haptics.pedal()
+                        },
                         onDisconnect = raceClient::quit, player = connection.player)
                 } else ScannerScreen(connection, this@MainActivity, raceClient::connect, { raceClient.disconnect() })
             }

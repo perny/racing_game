@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -17,7 +18,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -25,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.perny.racinggame.network.PedalState
 import com.perny.racinggame.network.RaceTelemetry
+import com.perny.racinggame.network.ViewAction
 import com.perny.racinggame.sensor.SteeringState
 import kotlin.math.roundToInt
 
@@ -41,6 +46,7 @@ fun ControllerScreen(
     onRecenter: () -> Unit,
     onReset: () -> Unit,
     onDisconnect: () -> Unit,
+    onViewAction: (ViewAction) -> Unit,
     player: Int? = null
 ) {
     val updatePedals by rememberUpdatedState(onPedals)
@@ -64,17 +70,20 @@ fun ControllerScreen(
         }
         Box(Modifier.fillMaxHeight().width(1.dp).align(Alignment.Center).background(Color(0xFF34404C)))
         if (player != null) {
-            DuelHud(player, steering, telemetry, sensorAvailable, onRecenter, onReset, onDisconnect)
+            DuelHud(player, steering, telemetry, sensorAvailable, onRecenter, onReset, onDisconnect, onViewAction)
         } else {
             Column(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.displayCutout)
                 .padding(top = 8.dp).background(Color(0xF2101721), RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("${telemetry.speedKmh.roundToInt()} km/h", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 21.sp)
-                    Text("${telemetry.rttMs?.let { "$it ms" } ?: "测速中"}  ·  第 ${telemetry.lap.coerceAtLeast(1)} 圈", color = Color(0xFFB7C6D7), fontSize = 13.sp)
-                    TextButton(onClick = onRecenter) { Text("回正", color = Color.White) }
-                    TextButton(onClick = onReset) { Text("回起点", color = Color.White) }
-                    TextButton(onClick = onDisconnect) { Text("断开重扫", color = Color(0xFFFFADB4)) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.width(126.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("${telemetry.speedKmh.roundToInt()} km/h", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                        Text("${telemetry.rttMs?.let { "$it ms" } ?: "测速中"}  ·  第 ${telemetry.lap.coerceAtLeast(1)} 圈", color = Muted, fontSize = 12.sp, maxLines = 1)
+                    }
+                    ViewControls(onViewAction)
+                    TextButton(onClick = onRecenter, contentPadding = PaddingValues(0.dp)) { Text("回正", color = Color.White) }
+                    TextButton(onClick = onReset, contentPadding = PaddingValues(0.dp)) { Text("回起点", color = Color.White) }
+                    TextButton(onClick = onDisconnect, contentPadding = PaddingValues(0.dp)) { Text("断开重扫", color = Color(0xFFFFADB4)) }
                 }
                 Row(Modifier.width(280.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("左", color = Color(0xFFB7C6D7), fontSize = 11.sp)
@@ -138,7 +147,7 @@ fun ReconnectingScreen(player: Int?, onCancel: () -> Unit) {
 @Composable
 private fun DuelHud(
     player: Int, steering: SteeringState, telemetry: RaceTelemetry, sensorAvailable: Boolean,
-    onRecenter: () -> Unit, onReset: () -> Unit, onDisconnect: () -> Unit
+    onRecenter: () -> Unit, onReset: () -> Unit, onDisconnect: () -> Unit, onViewAction: (ViewAction) -> Unit
 ) {
     val accent = playerColor(player)
     val t = telemetry
@@ -161,11 +170,16 @@ private fun DuelHud(
         val compact = maxHeight < 350.dp || maxWidth < 650.dp
         Row(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.displayCutout)
             .padding(top = 6.dp).background(Instrument, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 16.dp)) {
-            Text("P$player", color = accent, fontSize = 22.sp, fontWeight = FontWeight.Black)
-            Text(if (t.rank in 1..2) "第 ${t.rank} 名" else "第 – 名", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(if (t.laps > 0) "${t.lap.coerceIn(1, t.laps)}/${t.laps} 圈" else "–/– 圈", color = Muted, fontSize = 14.sp)
-            Text(t.rttMs?.let { "$it ms" } ?: "测速中", color = Muted, fontSize = 13.sp)
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
+            Column(Modifier.width(56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("P$player", color = accent, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                Text(t.rttMs?.let { "$it ms" } ?: "测速中", color = Muted, fontSize = 12.sp, maxLines = 1)
+            }
+            Column(Modifier.width(56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (t.rank in 1..2) "第 ${t.rank} 名" else "第 – 名", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(if (t.laps > 0) "${t.lap.coerceIn(1, t.laps)}/${t.laps} 圈" else "–/– 圈", color = Muted, fontSize = 13.sp, maxLines = 1)
+            }
+            ViewControls(onViewAction)
             TextButton(onClick = onRecenter) { Text("回正", color = Color.White) }
             HoldButton("复位", Color.White, onReset)
             HoldButton("退出", Color(0xFFFFADB4), onDisconnect)
@@ -202,6 +216,45 @@ private fun DuelHud(
                 Text(t.score, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text("P2", color = P2, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
+        }
+    }
+}
+
+@Composable
+private fun ViewControls(onViewAction: (ViewAction) -> Unit) {
+    val action by rememberUpdatedState(onViewAction)
+    var rear by remember { mutableStateOf(false) }
+    fun setRear(held: Boolean) {
+        if (rear == held) return
+        rear = held
+        action(if (held) ViewAction.RearOn else ViewAction.RearOff)
+    }
+    val surface = Modifier.size(48.dp)
+    val idle = Color.White.copy(alpha = .09f)
+    val shape = RoundedCornerShape(10.dp)
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(surface.background(idle, shape).clickable(role = Role.Button) { action(ViewAction.CycleCamera) }, contentAlignment = Alignment.Center) {
+            Text("视角", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Column(surface.background(if (rear) ThrottleGreen else idle, shape)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                onClick(if (rear) "恢复驾驶视角" else "后视") { setRear(!rear); true }
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown().consume()
+                    setRear(true)
+                    try { waitForUpOrCancellation()?.consume() }
+                    finally { setRear(false) }
+                }
+            }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            val ink = if (rear) Instrument else Color.White
+            Text("后视", color = ink, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("按住", color = ink, fontSize = 10.sp, lineHeight = 14.sp)
+        }
+        Box(surface.background(idle, shape).clickable(role = Role.Button) { action(ViewAction.CycleHud) }, contentAlignment = Alignment.Center) {
+            Text("HUD", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

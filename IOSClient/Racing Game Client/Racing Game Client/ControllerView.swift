@@ -72,6 +72,40 @@ private struct PedalPanel: View {
     }
 }
 
+struct ViewControls: View {
+    let race: RaceConnection
+    @GestureState private var pressing = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button(action: race.cycleCamera) { label("视角") }
+            VStack(spacing: 1) {
+                Text("后视")
+                Text("按住").font(.system(size: 10))
+            }
+            .frame(width: 48, height: 44)
+            .foregroundStyle(race.rearView ? panelInk : Color.white)
+            .background(race.rearView ? throttleGreen : Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).updating($pressing) { _, held, _ in held = true })
+            // GestureState resets on both release and system cancellation.
+            .onChange(of: pressing) { _, held in race.setRearView(held) }
+            .onDisappear { race.setRearView(false) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(race.rearView ? "恢复驾驶视角" : "后视")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { race.setRearView(!race.rearView) }
+            Button(action: race.cycleHUD) { label("HUD") }.accessibilityLabel("切换仪表显示")
+        }.font(.system(size: 14, weight: .semibold))
+    }
+
+    private func label(_ title: String) -> some View {
+        Text(title).frame(width: 48, height: 44)
+            .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+    }
+}
+
 struct ControllerView: View {
     let race: RaceConnection
     let hasMotion: Bool
@@ -100,14 +134,17 @@ struct ControllerView: View {
     private var solo: some View {
         VStack {
             VStack(spacing: 0) {
-                HStack(spacing: 14) {
-                    Text("\(race.telemetry.speed) km/h").font(.system(size: 21, weight: .bold)).monospacedDigit()
-                    Text("\(race.rtt.map { "\($0) ms" } ?? "测速中")  ·  第 \(race.telemetry.lap) 圈")
-                        .monospacedDigit().foregroundStyle(secondaryInk)
+                HStack(spacing: 12) {
+                    VStack(spacing: 1) {
+                        Text("\(race.telemetry.speed) km/h").font(.system(size: 19, weight: .bold))
+                        Text("\(race.rtt.map { "\($0) ms" } ?? "测速中")  ·  第 \(race.telemetry.lap) 圈")
+                            .font(.system(size: 12)).foregroundStyle(secondaryInk)
+                    }.monospacedDigit().frame(width: 122)
+                    ViewControls(race: race)
                     Button("回正") { race.steering.recenter(); race.onHaptic?("pedal", 1) }
                     Button("回起点") { race.resetCar() }
                     Button("断开重扫") { race.disconnect() }.foregroundStyle(Color.pink)
-                }.font(.system(size: 14)).frame(minHeight: 44)
+                }.font(.system(size: 14)).lineLimit(1).minimumScaleFactor(0.75).padding(.vertical, 5)
                 SteeringBar(steering: race.steering).frame(width: 280)
             }
             .padding(.horizontal, 14).padding(.bottom, 7)

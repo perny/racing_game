@@ -22,6 +22,9 @@ data class RaceTelemetry(
     val countdown: Int = 0, val status: String = "", val score: String = "0 : 0", val result: String = ""
 )
 data class PedalState(val throttle: Boolean = false, val brake: Boolean = false)
+enum class ViewAction(val wireName: String) {
+    CycleCamera("cycle_camera"), RearOn("rear_on"), RearOff("rear_off"), CycleHud("cycle_hud")
+}
 
 // Kept out of UI state. The endpoint includes the actual room, never "latest".
 class DuelSeat(val endpoint: HttpUrl, val token: String, val player: Int)
@@ -45,6 +48,7 @@ class RaceWebSocketClient(
     private var generation = 0
     private var sequence = 0L
     private var steer = 0f
+    private var rearHeld = false
     private var openedNs = 0L
     private var lastPingNs = 0L
     private var lastPongNs = 0L
@@ -221,9 +225,21 @@ class RaceWebSocketClient(
             sendControlLocked()
         }
     }
-    fun resetCar() = synchronized(lock) {
+    fun resetCar() = synchronized(lock) { sendActionLocked("reset_car") }
+
+    fun viewAction(action: ViewAction) = synchronized(lock) {
+        if (connection.value.state != ConnectionState.Connected) return@synchronized
+        if (action == ViewAction.RearOn || action == ViewAction.RearOff) {
+            val held = action == ViewAction.RearOn
+            if (rearHeld == held) return@synchronized
+            rearHeld = held
+        }
+        sendActionLocked(action.wireName)
+    }
+
+    private fun sendActionLocked(name: String) {
         if (connection.value.state == ConnectionState.Connected)
-            socket?.send(JSONObject().put("type", "action").put("action", "reset_car").toString())
+            socket?.send(JSONObject().put("type", "action").put("action", name).toString())
     }
     private fun tick(session: Int) = synchronized(lock) {
         if (session != generation) return@synchronized
@@ -267,6 +283,10 @@ class RaceWebSocketClient(
     }
 
     private fun stopSocketLocked(quit: Boolean = false) {
+        if (rearHeld) {
+            rearHeld = false
+            sendActionLocked(ViewAction.RearOff.wireName)
+        }
         mutablePedals.value = PedalState()
         steer = 0f
         sendControlLocked()

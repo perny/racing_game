@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -46,15 +48,31 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Composable
 fun ScannerScreen(connection: RaceConnection, lifecycleOwner: LifecycleOwner, onConnect: (String) -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current
-    var permission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permission = it }
+    fun granted(name: String) = ContextCompat.checkSelfPermission(context, name) == PackageManager.PERMISSION_GRANTED
+    fun networkGranted() = Build.VERSION.SDK_INT < 37 || granted(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    var permission by remember { mutableStateOf(granted(Manifest.permission.CAMERA)) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        permission = granted(Manifest.permission.CAMERA)
+    }
     var manual by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
     var scanError by remember { mutableStateOf<String?>(null) }
     val busy = connection.state == ConnectionState.Connecting || connection.state == ConnectionState.WaitingForHost
-    var networkAllowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 37 ||
-        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) }
-    val requestNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { networkAllowed = it }
+    var networkAllowed by remember { mutableStateOf(networkGranted()) }
+    val requestNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        networkAllowed = networkGranted()
+    }
+    // System settings and vendor permission dialogs can change access outside the result callback.
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permission = granted(Manifest.permission.CAMERA)
+                networkAllowed = networkGranted()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     // Do not immediately reclaim the same seat if the QR is still in view after leaving.
     var armed by remember(connection) { mutableStateOf(connection == RaceConnection()) }
     val scanningEnabled by rememberUpdatedState(armed && !busy && !manual && networkAllowed)
@@ -64,6 +82,7 @@ fun ScannerScreen(connection: RaceConnection, lifecycleOwner: LifecycleOwner, on
     LaunchedEffect(armed) { if (armed) scanLock.set(false) }
     LaunchedEffect(Unit) { if (!permission) permissionLauncher.launch(Manifest.permission.CAMERA) }
     DisposableEffect(permission, lifecycleOwner) {
+        cameraError = null
         val disposed = AtomicBoolean(false)
         val executor = Executors.newSingleThreadExecutor()
         val scanner = BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())

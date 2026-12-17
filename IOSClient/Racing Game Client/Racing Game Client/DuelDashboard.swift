@@ -72,11 +72,17 @@ struct DuelDashboard: View {
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            Text("P\(player)").font(.system(size: 23, weight: .heavy)).foregroundStyle(accent)
-            Text(data.rank.map { "第 \($0) 名" } ?? "第 – 名")
-            Text(data.laps > 0 ? "\(min(data.lap, data.laps))/\(data.laps) 圈" : "–/– 圈").foregroundStyle(secondaryInk)
-            Text(race.rtt.map { "\($0) ms" } ?? "测速中").foregroundStyle(secondaryInk)
+        HStack(spacing: 10) {
+            VStack(spacing: 1) {
+                Text("P\(player)").font(.system(size: 21, weight: .heavy)).foregroundStyle(accent)
+                Text(race.rtt.map { "\($0) ms" } ?? "测速中").font(.system(size: 12)).foregroundStyle(secondaryInk)
+            }.frame(width: 56)
+            VStack(spacing: 2) {
+                Text(data.rank.map { "第 \($0) 名" } ?? "第 – 名")
+                Text(data.laps > 0 ? "\(min(data.lap, data.laps))/\(data.laps) 圈" : "–/– 圈")
+                    .font(.system(size: 13)).foregroundStyle(secondaryInk)
+            }.frame(width: 56)
+            ViewControls(race: race)
             Button("回正") { race.steering.recenter(); race.onHaptic?("pedal", 1) }
                 .frame(width: 44, height: 44)
             HoldAction(title: "复位", action: race.resetCar)

@@ -12,6 +12,7 @@ final class RaceConnection {
     private(set) var rtt: Int?
     private(set) var throttle = false
     private(set) var brake = false
+    private(set) var rearView = false
     var steering = Steering()
     var onHaptic: ((String, Double) -> Void)?
 
@@ -187,10 +188,20 @@ final class RaceConnection {
         if justPressed { onHaptic?("pedal", 1) }
     }
 
-    func resetCar() {
+    func resetCar() { action("reset_car") }
+    func cycleCamera() { action("cycle_camera") }
+    func cycleHUD() { action("cycle_hud") }
+
+    func setRearView(_ held: Bool) {
+        guard state == .driving, held != rearView else { return }
+        rearView = held
+        action(held ? "rear_on" : "rear_off")
+    }
+
+    private func action(_ name: String) {
         guard state == .driving else { return }
-        send(["type": "action", "action": "reset_car"])
-        onHaptic?("pedal", 1)
+        send(["type": "action", "action": name])
+        if name != "rear_off" { onHaptic?("pedal", 1) }
     }
 
     private func control() -> [String: Any] {
@@ -256,6 +267,7 @@ final class RaceConnection {
     private func stopSocket(quitting: Bool = false) {
         timer?.invalidate()
         timer = nil
+        setRearView(false)
         throttle = false
         brake = false
         steering.recenter()

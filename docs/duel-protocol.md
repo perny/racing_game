@@ -10,6 +10,19 @@
 
 phase 为 waiting/countdown/racing/paused/reconnecting/finished/results。status 为直接展示的中文，含等待、倒计时或 GO!、名次差距、断线剩余秒、复位及结算提示。result 为 win/lose/tie/void 或空串。haptic.kind 增加 go、win、lose，沿用 wall_hit、lap_complete。断线暂停 30 秒，前台自动重连，锁屏/切后台不主动弃权。普通断线允许同机重扫，倒计时允许预踩。
 
+## 手机视角与仪表
+
+单人和双人模式共用以下可选动作。手机只发送动作名，例如 `{"type":"action","action":"cycle_camera"}`。服务端按当前连接写入 `player`，电脑端只更新该玩家的画面。旧版手机可继续使用原有控制包。
+
+| 手机操作 | action | 电脑端效果 |
+| --- | --- | --- |
+| 点按「视角」 | `cycle_camera` | 切换到下一个驾驶视角 |
+| 按下「后视」 | `rear_on` | 立即向后看，可同时踩住踏板 |
+| 松开或取消「后视」 | `rear_off` | 恢复驾驶视角 |
+| 点按「HUD」 | `cycle_hud` | 循环切换仪表显示模式 |
+
+按住后视时切到后台，手机会先发送 `rear_off`。连接意外断开时电脑端根据 `controller_disconnected` 恢复视角。另一台手机直接接管同一席位时，服务端会代替旧连接释放后视。
+
 ## 房间生命周期
 
 - 网页以独立房间 ID 加入，主机握手的 `room_ready.mode` 为 `solo` 或 `duel`。双人连接由服务器分配编号，按原凭证恢复原席位，旧连接失效。网页只接收编号，不接收重连凭证。

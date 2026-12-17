@@ -25,6 +25,7 @@ let quit = 0;
 let joined = 0;
 let p1;
 const controls = [];
+const actions = [];
 server.on('connection', (ws, request) => {
   const url = new URL(request.url, address);
   const query = url.searchParams;
@@ -66,6 +67,7 @@ host.on('message', data => {
   }
   if (player !== 1) return;
   if (msg.type === 'control') controls.push(msg);
+  if (msg.type === 'action') actions.push(msg.action);
   if (msg.action === 'quit') quit++;
   if (msg.action === 'reset_car') {
     if (joined === 2) p1.terminate();
@@ -80,6 +82,7 @@ server.close();
 assert.equal(code, 0);
 assert.equal(quit, 1, 'only long press forfeits a seat');
 assert.equal(joined, 5);
+assert.deepEqual(actions, ['cycle_camera','rear_on','rear_off','cycle_hud','rear_on','rear_off','reset_car','quit','reset_car']);
 assert(controls.some(m => Number.isInteger(m.rttMs)));
 assert(controls.some((m, i) => m.throttle === 1 && controls[i+1]?.brake === 1 && controls[i+2]?.throttle === 0));
 assert(controls.length >= 20, 'missing continuous control frames');

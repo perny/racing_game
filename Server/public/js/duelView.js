@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import {buildDuelScenery} from './track.js';
+import {renderDriver} from './raceCar.js';
 import {updateRaceCar, chaseCamera} from './raceCar.js';
 import {getDriveReadout} from './carPhysics.js';
 
 const LEVELS = [
   {name: 'low', pixelRatio: 0.75, effects: 0.35},
   {name: 'medium', pixelRatio: 1, effects: 0.65},
-  {name: 'high', pixelRatio: 1.5, effects: 1},
+  {name: 'high', pixelRatio: 1.25, effects: 1},
+  {name: 'ultra', pixelRatio: 2, effects: 1},
 ];
 
 function texture(size, draw) {
@@ -113,7 +114,8 @@ class Particles {
 export class DuelView {
   constructor({renderer, scene, circuit, carMesh, createCar, audio, reduced}) {
     Object.assign(this, {renderer, scene, carMesh, audio, reduced});
-    const {root, lamps} = buildDuelScenery(circuit);
+    this.circuit=circuit;
+    const root=new THREE.Group(), lamps=scene.userData.track.lamps;
     this.root = root;
     this.lamps = lamps;
     this.size = new THREE.Vector2();
@@ -148,7 +150,7 @@ export class DuelView {
     hide.forEach(o => { o.visible = false; });
     scene.add(this.root);
     this.audio.setDuel(true);
-    this.setQuality(2);
+    this.setQuality(this.maxLevel??2);
     this.snap();
   }
 
@@ -182,9 +184,9 @@ export class DuelView {
     }
   }
 
-  hit(index, intensity) {
+  hit(index, intensity, point) {
     this.audio.playWallThud(intensity, index);
-    if (!this.reduced) this.drivers[index].impact = intensity;
+    if (!this.reduced) Object.assign(this.drivers[index],{impact:intensity,point});
   }
 
   celebrate(index) {
@@ -195,7 +197,7 @@ export class DuelView {
     this.level = level;
     this.quality = LEVELS[level].name;
     this.renderer.setPixelRatio(Math.min(this.solo.ratio, LEVELS[level].pixelRatio));
-    this.renderer.shadowMap.enabled = level === 2 && this.solo.shadows;
+    this.renderer.shadowMap.enabled = level >= 2 && this.solo.shadows;
     this.scene.userData.sun.castShadow = this.renderer.shadowMap.enabled && this.solo.castShadow;
     this.renderer.shadowMap.autoUpdate = false;
     this.elapsed = this.frames = this.fastWindows = 0;
@@ -210,7 +212,7 @@ export class DuelView {
     // Upgrade more cautiously than we downgrade to avoid switching every second.
     this.fastWindows = fps >= 56 ? this.fastWindows + 1 : 0;
     if (fps < 40 && this.level > 0) this.setQuality(this.level - 1);
-    else if (this.fastWindows >= 5 && this.level < 2) this.setQuality(this.level + 1);
+    else if (this.fastWindows >= 5 && this.level < (this.maxLevel??2)) this.setQuality(this.level + 1);
   }
 
   effects(d, car, throttle, racing) {
@@ -218,8 +220,12 @@ export class DuelView {
     const random = () => Math.random() - 0.5;
     if (d.impact) {
       d.shake = d.impact;
-      for (let i = 0; i < 32 * scale; i++) {
-        this.debris.emit(car.x, 0.56, car.z, random()*17, 2 + Math.random()*5, random()*17,
+      // Each driver gets feedback, but the shared scene needs only one burst at the contact.
+      const at=d.point??car;
+      const count=d.point && d.point.emitted ? 0 : Math.ceil(32*scale*d.impact);
+      if(d.point)d.point.emitted=true;
+      for (let i = 0; i < count; i++) {
+        this.debris.emit(at.x, (car.y??0)+0.46, at.z, random()*17, 2 + Math.random()*5, random()*17,
           0.18 + Math.random()*0.35, i%2 ? 0xffb132 : 0xfff8a1, 0.16, 15);
       }
       d.impact = 0;
@@ -238,7 +244,7 @@ export class DuelView {
       const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
       for (let i = 0; i < 20 * scale; i++) {
         const across = (i%2 ? 1 : -1) + random()*0.42;
-        this.smoke.emit(car.x + cos*across - 1.7*sin, 0.29, car.z + sin*across + 1.7*cos,
+        this.smoke.emit(car.x + cos*across - 1.7*sin, (car.y??0)+0.29, car.z + sin*across + 1.7*cos,
           random()*2 - sin, 0.4 + Math.random(), random()*2 + cos, 0.45 + Math.random()*0.45, 0xe4e3d9, 1.5, 0);
       }
       d.launch = true;
@@ -252,10 +258,10 @@ export class DuelView {
     const racing = phase === 'racing';
     const ready = phase === 'countdown';
     const frozen = phase === 'paused' || phase === 'reconnecting';
-    if (racing || ready) this.adapt(dt);
+    if ((racing || ready) && this.scene.userData.autoQuality) this.adapt(dt);
     const {x: width, y: height} = renderer.getDrawingBufferSize(this.size);
     // The pairing and pause overlays update independently in the DOM.
-    if ((frozen || phase === 'waiting') && phase === this.lastPhase &&
+    if (frozen && phase === this.lastPhase &&
         width === this.lastWidth && height === this.lastHeight && !drivers.some(d => d.snap)) return;
     this.lastPhase = phase;
     this.lastWidth = width;
@@ -269,29 +275,28 @@ export class DuelView {
     for (let i = 0; i < 2; i++) {
       const {car, input, finishMs} = players[i];
       const d = drivers[i];
+      d.circuit=this.circuit;d.mode??="close";
+      d.camera.far=5200;
       const {mesh} = d;
       updateRaceCar(mesh, car, input, frozen ? 0 : dt, {
-        snap:d.snap, reduced:this.reduced, finished:finishMs !== null, low:this.level===0,
+        circuit:this.circuit, snap:d.snap, reduced:this.reduced, finished:finishMs !== null, low:this.level===0,
       });
       const throttle = input.brake ? 0 : input.throttle;
       this.audio.updateEngine(getDriveReadout(car.speed), throttle,
         (racing || ready) && finishMs === null && !document.hidden, i);
       if (!this.reduced) this.effects(d, car, throttle, racing && finishMs === null);
-      chaseCamera(d, car, (i ? width - split : split) / height, frozen ? 0 : dt, this.reduced, players[1-i].car);
+      if(finishMs!==null && racing && !d.spectating){d.oldMode=d.mode;d.mode="tv";d.spectating=true;}
+      if(finishMs===null && d.spectating){d.mode=d.oldMode;d.spectating=false;}
+      chaseCamera(d, d.spectating?players[1-i].car:car, (i ? width - split : split) / height, frozen ? 0 : dt, this.reduced, players[1-i].car);
     }
     this.debris.update(frozen ? 0 : dt);
     this.smoke.update(frozen ? 0 : dt);
 
-    // Both viewports share one shadow pass and the same world transforms.
-    const sun = scene.userData.sun;
-    sun.target.position.lerpVectors(drivers[0].mesh.root.position, drivers[1].mesh.root.position, 0.5);
-    sun.position.set(-100, 180, -120).add(sun.target.position);
-    renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled;
-    if (phase === 'waiting') {
+    if (phase === 'waiting' || phase==='results') {
       this.gridCamera.aspect = width / height;
-      this.gridCamera.updateProjectionMatrix();
       renderer.setViewport(0, 0, width / ratio, height / ratio);
-      renderer.render(scene, this.gridCamera);
+      scene.userData.showLobby(this.gridCamera,phase==='waiting',drivers[0].mesh.root.position);
+      renderer.render(scene,this.gridCamera);
       return;
     }
     renderer.setScissorTest(true);
@@ -305,8 +310,10 @@ export class DuelView {
       const span = (i ? width - split : split) / ratio;
       renderer.setViewport(left, 0, span, height / ratio);
       renderer.setScissor(left, 0, span, height / ratio);
-      renderer.render(scene, camera);
+      scene.userData.valley.before(camera,drivers[i].mesh.root.position);
+      renderDriver(renderer,scene,drivers[i]);
     }
     renderer.setScissorTest(false);
+    renderer.setViewport(0,0,width/ratio,height/ratio);
   }
 }

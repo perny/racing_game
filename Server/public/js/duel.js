@@ -1,39 +1,75 @@
-import {createCarState,stepCarPhysics} from './carPhysics.js';
+import {createCarState,stepCarPhysics,CAR_SPECS} from './carPhysics.js';
 import {CHECKPOINT_GATES,createLapTracker,resolveTrackCollision,updateLapProgress} from './track.js';
 
 const STEP = 10; // ms, one shared clock for both cars
 const TIMEOUT = 30000;
 const neutral = () => ({steer:0,throttle:0,brake:0});
-const wrap = t => (t+1)%1;
+
 
 function pose(track,progress,offset) {
   const s = track.samples[(track.startSampleIndex + Math.round(progress*track.sampleCount)) % track.sampleCount];
-  return createCarState({x:s.x+offset*s.rightX,z:s.z+offset*s.rightZ,heading:s.heading});
+  return createCarState({y:s.y+s.bank*offset,grade:s.grade,bank:s.bank,line:s.line,trackHeading:s.heading,offset,progressT:s.t,x:s.x+offset*s.rightX,z:s.z+offset*s.rightZ,heading:s.heading});
 }
 
-// Two discs along each chassis. Compute one contact from the same snapshot,
-// then apply equal opposite displacement before clamping either car to the road.
-export function separateCars(a,b) {
-  const ax=Math.sin(a.heading), az=-Math.cos(a.heading);
-  const bx=Math.sin(b.heading), bz=-Math.cos(b.heading);
-  let depth=0,nx=0,nz=0;
-  for (const i of [-1,1]) for (const j of [-1,1]) {
-    const x=a.x-b.x+i*ax-j*bx, z=a.z-b.z+i*az-j*bz;
-    const d=Math.hypot(x,z);
-    if (2.12-d>depth) {
-      depth=2.12-d;
-      nx=d ? x/d : Math.sign(a.x-b.x) || Math.sign(a.z-b.z) || 1;
-      nz=d ? z/d : 0;
+// The v4 splitter and rear wing extend 2.40 m forward and 2.36 m aft.
+// Fit the body between the mirrors, using the same frame as stepCarPhysics.
+const halfLength=2.38, halfWidth=1.08;
+function chassis(car){
+  const s=Math.sin(car.heading),c=Math.cos(car.heading);
+  return {s,c,x:car.x+.02*s,z:car.z-.02*c,
+    vx:car.speed*s+(car.lateralSpeed||0)*c,vz:-car.speed*c+(car.lateralSpeed||0)*s};
+}
+function radius(body,x,z){
+  return halfLength*Math.abs(body.s*x-body.c*z)+halfWidth*Math.abs(body.c*x+body.s*z);
+}
+function redirect(car,body,x,z){
+  const forward=x*body.s-z*body.c, lateral=x*body.c+z*body.s;
+  // Let the steering assist follow a glancing blow without snapping a T-boned car through 90°.
+  const turn=Math.max(-.16,Math.min(.16,Math.atan2(lateral,Math.max(5,Math.abs(forward)))))*Math.sign(forward);
+  car.heading+=turn;
+  const speed=forward*Math.cos(turn)+lateral*Math.sin(turn);
+  car.speed=Math.max(CAR_SPECS.maxReverseSpeed,Math.min(CAR_SPECS.maxForwardSpeed,speed));
+  car.lateralSpeed=lateral*Math.cos(turn)-forward*Math.sin(turn);
+}
+
+// Separating axes for two oriented chassis. Tie-break geometrically, independent of player index.
+export function separateCars(a,b,point){
+  if((a.x-b.x)**2+(a.z-b.z)**2>28)return 0;
+  if(a.x>b.x || (a.x===b.x && (a.z>b.z || (a.z===b.z && a.heading>b.heading))))
+    return separateCars(b,a,point);
+  const A=chassis(a),B=chassis(b);
+  const dx=B.x-A.x,dz=B.z-A.z;
+  let depth=Infinity,nx=0,nz=0;
+  for(const [x,z] of [[A.c,A.s],[A.s,-A.c],[B.c,B.s],[B.s,-B.c]]){
+    const d=dx*x+dz*z;
+    const overlap=radius(A,x,z)+radius(B,x,z)-Math.abs(d);
+    if(overlap<=0)return 0;
+    if(overlap<depth-1e-9){
+      depth=overlap;
+      nx=d<0?-x:x;
+      nz=d<0?-z:z;
     }
   }
-  if (!depth) return 0;
-  a.x+=nx*depth/2; a.z+=nz*depth/2;
-  b.x-=nx*depth/2; b.z-=nz*depth/2;
-  const approach=(bx*b.speed-ax*a.speed)*nx+(bz*b.speed-az*a.speed)*nz;
-  if (approach<=0) return 0;
-  const damping=1-Math.min(.18,approach*.01);
-  a.speed*=damping; b.speed*=damping;
-  return Math.min(1,approach/18);
+  const closing=(A.vx-B.vx)*nx+(A.vz-B.vz)*nz;
+  if(closing>0){
+    // Equal masses, low restitution. Preserve velocity tangential to the contact.
+    const impulse=.5*closing*(closing>1?1.12:1);
+    redirect(a,A,A.vx-impulse*nx,A.vz-impulse*nz);
+    redirect(b,B,B.vx+impulse*nx,B.vz+impulse*nz);
+  }
+  // Redirecting changes the projected length. Refit along the original axis
+  // before separating, without applying a second impulse on the following tick.
+  const left=chassis(a),right=chassis(b);
+  const ra=radius(left,nx,nz),rb=radius(right,nx,nz);
+  const distance=(right.x-left.x)*nx+(right.z-left.z)*nz;
+  const correction=Math.max(0,(ra+rb-distance+.001)/2);
+  a.x-=nx*correction; a.z-=nz*correction;
+  b.x+=nx*correction; b.z+=nz*correction;
+  if(point){
+    point.x=(left.x+right.x+(ra-rb)*nx)/2;
+    point.z=(left.z+right.z+(ra-rb)*nz)/2;
+  }
+  return closing<.55?0:Math.min(1,closing/18);
 }
 
 function driver(track,lane) {
@@ -114,7 +150,8 @@ export class Duel {
     if (this.phase!=='racing' || p.finishMs!==null || p.holdUntil>this.elapsed) return;
     const gate=CHECKPOINT_GATES[p.lap.passedCheckpoints.filter(Boolean).length-1] || 0;
     p.car=pose(this.track,gate,p.lane);
-    p.lap.lastProgressT=gate;
+    p.lap.lastProgressT=p.car.progressT;
+    p.lap.invalid=true;
     p.distance=(p.lap.completedLaps+gate)*this.track.totalLength;
     p.holdUntil=this.elapsed+2000;
     this.events.push({type:'snap',i});
@@ -176,39 +213,43 @@ export class Duel {
     }
   }
 
+  get wetness() {return Math.max(.4,1-this.elapsed/800000);}
+
   step() {
     const active=this.players.map(p=>p.finishMs===null && p.holdUntil<=this.elapsed);
     this.elapsed+=STEP;
     this.players.forEach((p,i)=>{
-      if (active[i]) p.car=stepCarPhysics(p.car,p.input,STEP/1000);
+      if (active[i]) p.car=stepCarPhysics(p.car,p.input,STEP/1000,this.wetness);
       else if (p.finishMs!==null) {
-        p.car=stepCarPhysics(p.car,{steer:0,throttle:1,brake:1},STEP/1000);
+        p.car=stepCarPhysics(p.car,{steer:0,throttle:1,brake:1},STEP/1000,this.wetness);
         p.car=resolveTrackCollision(this.track,p.car).car;
       }
     });
-    const contact=active.every(Boolean)?separateCars(this.players[0].car,this.players[1].car):0;
+    const point={};
+    const contact=active.every(Boolean)?separateCars(this.players[0].car,this.players[1].car,point):0;
     const hadLeader=this.cutoff!==null;
     this.players.forEach((p,i)=>{
-      if (!active[i]) return;
+      if (!active[i]) {
+        // Checkpoint recovery is a two second penalty on both race and lap clocks.
+        if(p.finishMs===null) p.lap.currentLapSec+=STEP/1000;
+        return;
+      }
       const hit=resolveTrackCollision(this.track,p.car);
       p.car=hit.car;
       const intensity=Math.max(contact,hit.wallHitIntensity);
       if (intensity>0 && this.elapsed-p.lastHit>240) {
         p.lastHit=this.elapsed;
-        this.events.push({type:'hit',i,intensity});
+        this.events.push({type:'hit',i,intensity,point:contact ? point : undefined});
       }
-      // Sub-sample projection avoids quantising a finish to the nearest ~2m.
-      const s=hit.nearestSample;
-      const along=(p.car.x-s.x)*s.tx+(p.car.z-s.z)*s.tz;
-      const progress=wrap(hit.progressT+along/this.track.totalLength);
+      const progress=hit.progressT;
       const prev=p.lap.lastProgressT;
-      p.lap=updateLapProgress(p.lap,progress,STEP/1000,true);
+      p.lap=updateLapProgress(p.lap,progress,STEP/1000,true,hit.invalid);
       if (p.lap.justFinishedLap) {
         const crossing=this.elapsed-Math.round(STEP*progress/(1-prev+progress));
         const lapSec=(crossing-p.lapStart)/1000;
         p.lap.lastLapSec=lapSec;
-        p.best=Math.min(p.best??Infinity,lapSec);
-        p.lap.bestLapSec=p.best;
+        if(!p.lap.lastLapInvalid) p.best=Math.min(p.best??Infinity,lapSec);
+        p.lap.bestLapSec=p.best??null;
         p.lapStart=crossing;
         if (p.lap.completedLaps===this.laps) {
           p.finishMs=crossing;

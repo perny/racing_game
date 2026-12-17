@@ -1,14 +1,14 @@
-// Pure arcade racing car physics module (shared by Web 3D game & Node unit tests)
+// Deterministic assisted GT car physics module (shared by Web 3D game & Node unit tests)
 
 export const CAR_SPECS = {
   maxForwardSpeed: 70.0, // 252 km/h
   forwardGears: 6,
   maxReverseSpeed: -12.5, // -45 km/h
-  accelForce: 26.0, // m/s^2
-  brakeForce: 42.0, // m/s^2
-  reverseAccel: 14.0, // m/s^2
-  coastDragLinear: 3.4, // m/s^2 base rolling resistance
-  aeroDragQuad: 0.0068, // v^2 air resistance
+  accelForce: 10.6, // m/s^2
+  brakeForce: 17.8, // m/s^2
+  reverseAccel: 7.4, // m/s^2
+  coastDragLinear: 1.15, // m/s^2 base rolling resistance
+  aeroDragQuad: 0.0015, // v^2 air resistance
   reverseDelaySec: 0.30, // hold brake at 0 speed for 0.3s before reversing
   maxSteerRad: 0.56, // ~32 deg visual wheel turn
   turnRateBase: 2.8, // rad/s peak yaw responsiveness
@@ -35,9 +35,22 @@ export function getDriveReadout(speed) {
 export function createCarState(overrides = {}) {
   return {
     x: 0,
+    y: 0,
+    grade: 0,
+    bank: 0,
+    offset: 0,
+    line: 0,
+    trackHeading: 0,
+    progressT: 0,
+    surface: 'asphalt',
+    grip: 1,
+    slip: 0,
+    lateralG: 0,
+    accel: 0,
     z: 0,
-    heading: 0, // radians; 0 = +Z forward, positive = turn right (+X / clockwise in top view)
-    speed: 0, // m/s
+    heading: 0, // radians; 0 = -Z forward, positive = turn right (+X / clockwise in top view)
+    speed: 0,
+    lateralSpeed: 0, // m/s
     steerCurrent: 0, // smoothed [-1, 1]
     bodyRoll: 0, // radians visual roll
     wheelSpin: 0, // radians wheel rotation
@@ -47,7 +60,7 @@ export function createCarState(overrides = {}) {
   };
 }
 
-export function stepCarPhysics(prevState, input, dt) {
+export function stepCarPhysics(prevState, input, dt, wetness = 1) {
   const clampedDt = Math.min(Math.max(dt, 0), 0.05);
   const targetSteer = Math.max(-1, Math.min(1, Number(input.steer) || 0));
   const rawThrottle = Number(input.throttle) > 0 ? 1 : 0;
@@ -63,18 +76,30 @@ export function stepCarPhysics(prevState, input, dt) {
 
   let speed = state.speed;
 
+  // A line swept by tyres dries first. On loose surfaces rolling resistance
+  // increases with speed, while steering and brakes share the same grip budget.
+  const loose = state.surface === 'grass' || state.surface === 'gravel';
+  const kerb = state.surface === 'kerb';
+  const onLine = Math.max(0, 1 - Math.abs(state.offset - state.line) / 3);
+  const water = Math.max(0, Math.min(1, wetness));
+  const grip = loose ? (state.surface === 'grass' ? .55 - .19 * water : .54)
+    : kerb ? .88 - .24 * water : 1 - water * (.21 - .06 * onLine);
+  state.grip = grip;
+  const error = state.heading - state.trackHeading;
+  const slope = state.grade * Math.cos(error) + state.bank * Math.sin(error);
+  const brakeForce = CAR_SPECS.brakeForce * grip;
   if (brake > 0) {
     if (rawThrottle) {
       state.inReverse = false;
       state.brakeHoldZeroTimer = 0;
-      speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - CAR_SPECS.brakeForce * clampedDt);
+      speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - brakeForce * clampedDt);
     } else if (speed > 0.05) {
       // Braking while moving forward
       state.inReverse = false;
       state.brakeHoldZeroTimer = 0;
-      speed = Math.max(0, speed - CAR_SPECS.brakeForce * clampedDt);
+      speed = Math.max(0, speed - brakeForce * clampedDt);
     } else if (speed < -0.05 && !state.inReverse) {
-      speed = Math.min(0, speed + CAR_SPECS.brakeForce * clampedDt);
+      speed = Math.min(0, speed + brakeForce * clampedDt);
       state.brakeHoldZeroTimer = 0;
     } else if (!state.inReverse && speed >= -0.05) {
       // Stopped: count 0.3s hold timer before engaging reverse
@@ -88,7 +113,7 @@ export function stepCarPhysics(prevState, input, dt) {
     if (state.inReverse) {
       speed = Math.max(
         CAR_SPECS.maxReverseSpeed,
-        speed - CAR_SPECS.reverseAccel * clampedDt
+        speed - CAR_SPECS.reverseAccel * grip * clampedDt
       );
     }
   } else if (throttle > 0) {
@@ -96,11 +121,11 @@ export function stepCarPhysics(prevState, input, dt) {
     state.inReverse = false;
     if (speed < 0) {
       // Braking out of reverse quickly into forward drive
-      speed = Math.min(CAR_SPECS.maxForwardSpeed, speed + CAR_SPECS.brakeForce * clampedDt);
+      speed = Math.min(CAR_SPECS.maxForwardSpeed, speed + brakeForce * clampedDt);
     } else {
       // Progressive power curve (snappy launch, realistic top-end taper)
       const speedRatio = Math.min(1, speed / CAR_SPECS.maxForwardSpeed);
-      const effectiveAccel = CAR_SPECS.accelForce * (1 - 0.55 * speedRatio * speedRatio);
+      const effectiveAccel = CAR_SPECS.accelForce * grip * (1 - 0.84 * speedRatio * speedRatio);
       speed = Math.min(CAR_SPECS.maxForwardSpeed, speed + effectiveAccel * clampedDt);
     }
   } else {
@@ -119,34 +144,43 @@ export function stepCarPhysics(prevState, input, dt) {
     }
   }
 
+  if (speed !== 0) {
+    const drag = loose ? Math.min(19, Math.abs(speed) * (state.surface === 'gravel' ? .54 : .36)) : kerb ? 1.8 : 0;
+    const sign = Math.sign(speed);
+    speed = sign * Math.max(0, Math.abs(speed) - (drag + sign * 9.81 * slope) * clampedDt);
+    speed = Math.max(CAR_SPECS.maxReverseSpeed, Math.min(CAR_SPECS.maxForwardSpeed, speed));
+  }
   state.speed = speed;
+  state.accel = clampedDt ? (speed - prevState.speed) / clampedDt : 0;
 
-  // Ackermann-like arcade yaw rate: zero turn when parked, crisp at medium speed, stable at high speed
-  const absSpeed = Math.abs(speed);
-  const lowSpeedFactor = Math.min(1, absSpeed / 4.5);
-  const highSpeedDamping = 1 / (1 + absSpeed * CAR_SPECS.steerSpeedDamping);
-  const directionSign = speed >= 0 ? 1 : -1;
-  const yawRate =
-    state.steerCurrent *
-    CAR_SPECS.turnRateBase *
-    lowSpeedFactor *
-    highSpeedDamping *
-    directionSign;
-
+  // Steering assist reduces lock with speed. Lateral acceleration saturates as
+  // the tyres run out of grip. Braking at full lock pushes the nose wide.
+  const v = Math.abs(speed);
+  const damping = 1 / (1 + v * CAR_SPECS.steerSpeedDamping);
+  const request = state.steerCurrent * CAR_SPECS.turnRateBase * Math.min(1, v / 13) * damping;
+  const crossSlope = state.bank * Math.cos(error) - state.grade * Math.sin(error);
+  const load = grip * (21 + .0028 * v * v) * (brake ? .83 : 1);
+  const maxYaw = Math.max(0, load - Math.sign(request) * 9.81 * crossSlope) / Math.max(v, 1);
+  const yawRate = Math.sign(speed * request) * Math.min(maxYaw, Math.abs(request));
+  const slip = Math.min(1, Math.max(0, Math.abs(request) * v / load - .85));
+  state.slip += (slip - state.slip) * Math.min(1, 10 * clampedDt);
+  const travel = speed * clampedDt / Math.sqrt(1 + slope * slope);
+  const midHeading = state.heading + yawRate * clampedDt * .5;
   state.heading += yawRate * clampedDt;
+  state.x += Math.sin(midHeading) * travel;
+  state.z -= Math.cos(midHeading) * travel;
 
-  // Forward is -Z at heading=0; positive heading turns toward +X (right).
-  const forwardX = Math.sin(state.heading);
-  const forwardZ = -Math.cos(state.heading);
-
-  state.x += forwardX * speed * clampedDt;
-  state.z += forwardZ * speed * clampedDt;
-
-  // Visual telemetry: body roll leans slightly outward on turns, wheels spin with distance
-  const lateralG = yawRate * speed;
-  const targetRoll = Math.max(-0.11, Math.min(0.11, lateralG * 0.0042));
+  // Sideways momentum from a strike decays under tyre grip, independently of the throttle.
+  if (state.lateralSpeed) {
+    const lateral=state.lateralSpeed;
+    state.lateralSpeed=Math.sign(lateral)*Math.max(0,Math.abs(lateral)-grip*17*clampedDt);
+    const slide=(state.lateralSpeed+lateral)*.5*clampedDt;
+    state.x+=Math.cos(midHeading)*slide;
+    state.z+=Math.sin(midHeading)*slide;
+  }
+  state.lateralG = yawRate * speed / 9.81;
+  const targetRoll = Math.max(-.09, Math.min(.09, state.lateralG * .032));
   state.bodyRoll += (targetRoll - state.bodyRoll) * Math.min(1, 10 * clampedDt);
   state.wheelSpin += (speed / 0.34) * clampedDt;
-
   return state;
 }

@@ -85,6 +85,8 @@ test('manual pause, checkpoint reset penalty, opponent keeps moving',()=>{
   for(let t=7100;t<=9000;t+=100) drive(r,t);
   assert.equal(p.car.speed,0);
   assert.equal(p.lap.completedLaps,1);
+  assert.ok(p.lap.invalid);
+  assert.ok(Math.abs(p.lap.currentLapSec-2)<1e-6);
   assert.ok(r.players[1].car.speed>0);
   drive(r,9010);
   assert.ok(p.car.speed>0);
@@ -132,7 +134,7 @@ test('replay deterministic fixed-step trajectory across frame rates and seats',(
   function run(extraFrame,swap) {
     const r=start();
     if(swap) r.players.reverse();
-    for(let t=3020;t<=52000 && r.phase==='racing';t+=20) {
+    for(let t=3020;t<=150000 && r.phase==='racing';t+=20) {
       if(extraFrame) r.update(t-10);
       const p=r.players[swap?1:0];
       const s=resolveTrackCollision(track,p.car).nearestSample;
@@ -147,7 +149,7 @@ test('replay deterministic fixed-step trajectory across frame rates and seats',(
     assert.fail('No valid lap');
   }
   const base=run(false,false);
-  assert.ok(base[0]>30000);
+  assert.ok(base[0]>130000 && base[0]<145000);
   assert.deepEqual(run(true,true),base);
 });
 

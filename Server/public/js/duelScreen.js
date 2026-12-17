@@ -1,3 +1,4 @@
+import {mapPoint} from './lobby.js';
 import {Duel} from './duel.js';
 import {DuelView} from './duelView.js';
 
@@ -7,7 +8,7 @@ const text=(el,value)=>{if(el.textContent!==String(value)) el.textContent=value;
 
 function minimap(canvas,track,players,index) {
   const ctx=canvas.getContext('2d');
-  const point=p=>[26+p.x*.56,125+p.z*.43];
+  const point=p=>mapPoint(track,p.x,p.z);
   ctx.clearRect(0,0,220,230);
   ctx.beginPath();
   track.samples.forEach((s,i)=>i?ctx.lineTo(...point(s)):ctx.moveTo(...point(s)));
@@ -40,10 +41,6 @@ export class DuelScreen {
       return selector=>el.querySelector(selector);
     });
     this.seats=document.querySelectorAll('.seats em');
-    this.heading=document.querySelector('.intro h1');
-    this.intro=document.querySelector('.intro p');
-    this.soloTitle=this.heading.innerHTML;
-    this.soloCopy=this.intro.innerHTML;
     this.buttons=document.querySelectorAll('[data-laps]');
     for (const button of this.buttons) button.onclick=()=>{
       if (!this.race || this.race.phase!=='waiting' || this.race.begun) return;
@@ -66,14 +63,12 @@ export class DuelScreen {
     document.body.classList.toggle('duel',enabled);
     $('solo-mode').setAttribute('aria-pressed',!enabled);
     $('duel-mode').setAttribute('aria-pressed',enabled);
-    this.heading.innerHTML=enabled?'双人<br>竞速<span>。</span>':this.soloTitle;
-    this.intro.innerHTML=enabled?'两部手机，两个驾驶席。<br>先跑完规定圈数的玩家获胜。':this.soloCopy;
-    text(document.querySelector('.card-title h2'),enabled?'扫码上赛道':'准备发车');
-    text(document.querySelector('.pair-copy'),enabled?'用两部手机的新版 App 先后扫描同一个二维码。':'打开手机上的赛车 App，横握扫码连接。');
+    text(document.querySelector('.card-title h2'),enabled?'扫码上赛道':'连接手柄');
+    text(document.querySelector('.pair-copy'),enabled?'用两部手机的新版 App 先后扫描同一个二维码。':'手机与电脑连接同一网络，打开 APEX 扫码。');
     text(document.querySelector('.live-dot'),enabled?'0 / 2':'等待配对');
     text($('countdown'),'');
     if (enabled) {
-      this.race=new Duel(this.circuit);
+      this.director.duel=[];this.race=new Duel(this.circuit);this.recordTime=0;this.saved=false;
       this.lastUI=this.lastSent=this.beep=0;
       this.count=this.previousPhase=null;
       this.view.enter();
@@ -99,7 +94,8 @@ export class DuelScreen {
 
   rematch(swap) {
     if (swap && !this.race.players.every(p=>p.online)) return;
-    this.race.restart(swap);
+    this.director.reset();this.recordTime=0;this.saved=false;
+    this.director.duel=[];this.race.restart(swap);
     this.view.snap();
     this.beep=0;
   }
@@ -122,12 +118,12 @@ export class DuelScreen {
   effects() {
     const r=this.race;
     const buzz=(i,kind,intensity=1)=>this.send({type:'haptic',player:i+1,kind,intensity});
-    for (const {type,i,intensity} of r.events.splice(0)) {
+    for (const {type,i,intensity,point} of r.events.splice(0)) {
       switch(type) {
-        case 'hit': this.view.hit(i,intensity);buzz(i,'wall_hit',intensity);break;
+        case 'hit': this.view.hit(i,intensity,point);buzz(i,'wall_hit',intensity);break;
         case 'snap': this.view.snap(i);break;
         case 'release': this.send({type:'release',player:i+1});break;
-        case 'lap': this.audio.playLapChime(false);buzz(i,'lap_complete');break;
+        case 'lap': (r.players[i].history??=[]).push(r.players[i].lap.lastLapInvalid?'无效':this.fmtTime(r.players[i].lap.lastLapSec));this.audio.playLapChime(false);buzz(i,'lap_complete');break;
         case 'go': this.send({type:'lock_grid'});this.audio.playCountdownBeep(true);buzz(0,'go');buzz(1,'go');break;
         case 'champion': this.view.celebrate(i);break;
         case 'results':
@@ -158,6 +154,7 @@ export class DuelScreen {
     table.replaceChildren();
     for(const [label,value] of [
       ['排名',(_,i)=>r.winner===null?'—':r.winner===i?'第 1 名':'第 2 名'],
+      ...Array.from({length:r.laps},(_,i)=>['第 '+(i+1)+' 圈',p=>p.history?.[i]??'—']),
       ['总用时',total],['最佳圈速',p=>this.fmtTime(p.lap.bestLapSec)],['落后时间',gap],
     ]) {
       const row=table.insertRow();
@@ -175,6 +172,7 @@ export class DuelScreen {
     text(el('.duel-time'),this.fmtTime((p.finishMs??r.elapsed)/1000));
     text(el('.gap'),r.phase==='countdown'?'准备发车':data.status);
     text(el('.duel-speed b'),data.speedKmh);
+    text(el('.sector'),p.lap.invalid?'本圈无效':'S'+p.lap.sector+'   '+this.fmtTime(p.lap.currentLapSec));
     text(el('.duel-input span'),(p.input.brake?'制动':p.input.throttle?'加速':'滑行')+'　'+(p.rtt??'—')+' ms');
     el('meter').value=p.input.steer;
     text(el('.flag'),p.finishMs!==null?'冠军':p.holdUntil>r.elapsed?'复位中':'');
@@ -231,6 +229,12 @@ export class DuelScreen {
       this.previousPhase=r.phase;
       this.lastUI=now;
     }
+    const step=r.elapsed-(this.recordTime||0);
+    if(step>0) this.director.record(r.players,step/1000);
+    this.recordTime=r.elapsed;
+    if(r.phase==='results' && !this.saved){this.director.finish();this.saved=true;$('duel-watch').disabled=this.director.duel.length<2;}
+    if(r.phase!=='results') this.saved=false;
+    this.scene.userData.weather(r.elapsed/1000,this.view.level);
     this.view.render(r.players,dt,r.phase,r.countdown);
   }
 }

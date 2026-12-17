@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
 
 const open = socket => socket?.readyState === WebSocket.OPEN;
+const controllerActions = new Set(['reset_car', 'cycle_camera', 'cycle_hud', 'rear_on', 'rear_off']);
 function send(socket, payload) {
   if (open(socket)) socket.send(JSON.stringify(payload));
 }
@@ -107,6 +108,8 @@ export class RoomHub {
     old?.socket?.close(4001,'Controller replaced');
     room.updatedAt = Date.now();
     const player = index + 1;
+    // A replaced socket's close handler is ignored. Release its held view before takeover.
+    if (old?.rearHeld) send(room.host,{type:'action',action:'rear_off',player});
     send(ws,{type:'paired',room:room.id,hostConnected:open(room.host),mode:room.mode,
       ...(duel ? {player,token:seat.token} : {})});
     send(room.host,{type:'controller_connected',room:room.id,player});
@@ -115,8 +118,10 @@ export class RoomHub {
       if (msg.type === 'control') {
         if (!Number.isFinite(msg.steer) || Math.abs(msg.steer)>1 ||
             ![0,1].includes(msg.throttle) || ![0,1].includes(msg.brake)) return;
-      } else if (msg.type !== 'action' ||
-          !(msg.action === 'reset_car' || (duel && msg.action === 'quit'))) return;
+      } else if (msg.type === 'action') {
+        if (!controllerActions.has(msg.action) && !(duel && msg.action === 'quit')) return;
+        if (msg.action === 'rear_on' || msg.action === 'rear_off') seat.rearHeld = msg.action === 'rear_on';
+      } else return;
       send(room.host,{...msg,player});
       if (msg.type === 'action' && msg.action === 'quit') {
         seat.token = null;
@@ -126,6 +131,7 @@ export class RoomHub {
     ws.on('close', () => {
       if (!current()) return;
       seat.socket = null;
+      seat.rearHeld = false;
       if (!duel || (!room.locked && !seat.token)) room.seats[index] = null;
       send(room.host,{type:'controller_disconnected',room:room.id,player});
       if (!room.host && !duel) this.rooms.delete(room.id);

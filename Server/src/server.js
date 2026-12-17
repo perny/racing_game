@@ -21,11 +21,17 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.glb': 'model/gltf-binary',
+  '.hdr':'application/octet-stream',
+  '.jpg':'image/jpeg',
+  '.webp':'image/webp',
+  '.woff2':'font/woff2',
+  '.ktx2':'image/ktx2',
+  '.wasm':'application/wasm',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
 };
 
-async function serveStaticFile(res, baseDir, relPath) {
+async function serveStaticFile(req, res, baseDir, relPath) {
   const safePath = path.resolve(baseDir, '.' + relPath);
   if (safePath !== baseDir && !safePath.startsWith(baseDir + path.sep)) {
     res.writeHead(403);
@@ -36,11 +42,14 @@ async function serveStaticFile(res, baseDir, relPath) {
   try {
     const stat = await fs.stat(safePath);
     const filePath = stat.isDirectory() ? path.join(safePath, 'index.html') : safePath;
+    const info = stat.isDirectory()?await fs.stat(filePath):stat;
+    const etag = 'W/"'+info.size+'-'+info.mtimeMs+'"';
+    if(req.headers['if-none-match']===etag){res.writeHead(304,{'ETag':etag});res.end();return;}
     const data = await fs.readFile(filePath);
     const ext = path.extname(filePath).toLowerCase();
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'Cache-Control': 'no-cache',
+      'Cache-Control': 'no-cache', 'ETag':etag,
     });
     res.end(data);
   } catch {
@@ -106,18 +115,18 @@ export async function createRacingServer({ port = Number(process.env.PORT) || 30
     }
 
     if (reqUrl.pathname.startsWith('/vendor/three/addons/')) {
-      await serveStaticFile(res, THREE_ADDONS_DIR, reqUrl.pathname.slice('/vendor/three/addons'.length));
+      await serveStaticFile(req, res, THREE_ADDONS_DIR, reqUrl.pathname.slice('/vendor/three/addons'.length));
       return;
     }
 
     if (reqUrl.pathname.startsWith('/vendor/three/')) {
       const subPath = reqUrl.pathname.slice('/vendor/three'.length);
-      await serveStaticFile(res, THREE_BUILD_DIR, subPath);
+      await serveStaticFile(req, res, THREE_BUILD_DIR, subPath);
       return;
     }
 
     const staticPath = reqUrl.pathname === '/' ? '/index.html' : reqUrl.pathname;
-    await serveStaticFile(res, PUBLIC_DIR, staticPath);
+    await serveStaticFile(req, res, PUBLIC_DIR, staticPath);
   });
 
   const wss = new WebSocketServer({

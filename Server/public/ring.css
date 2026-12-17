@@ -1,0 +1,75 @@
+:root{--paper:#f8f8f4;--acid:#d4fb52;--ink:#101315;--muted:#c3cbcd;--panel:#121719f5;font-family:"Helvetica Neue","PingFang SC",sans-serif}
+[hidden],.hidden,#reset,.howto,#pair-toggle,#footer,#driving-menu{display:none!important}
+#loading{position:fixed;left:4vw;top:35%;z-index:30;color:#fafafa}
+body:has(#loading:not([hidden])) #game{visibility:hidden}
+body:has(#loading:not([hidden])){background:radial-gradient(ellipse at 24% 32%,#324143,#101315 67%)}
+#loading b{display:none}
+button:disabled{opacity:.55;cursor:wait}
+#loading div{display:grid;gap:14px;font-size:12px;letter-spacing:.1em}
+#loading b,.wordmark{font:italic 950 30px/1 Arial,sans-serif;letter-spacing:-.065em}
+#loading progress{height:4px;accent-color:var(--acid);width:245px}
+body .vignette,body.duel .vignette{background:linear-gradient(#06101b87,transparent 18%,transparent 52%,#0711193d 70%,#05090ee6),linear-gradient(90deg,#0002,transparent 35%)}
+.topbar{top:4vh;left:4vw;right:4vw}
+.wordmark svg{height:29px;width:30px}
+.wordmark span{font:600 11px/20px "PingFang SC",sans-serif;color:white}
+.top-actions button,#driving-menu{display:inline-flex;align-items:center;gap:7px;border:1px solid #ffffff38;background:#0d1115d6;border-radius:4px;padding:9px 15px}
+.connection,.latency{text-shadow:0 1px 3px #000;color:white}
+.pairing,body.duel .pairing{inset:12vh 4vw 6vh;display:flex;justify-content:flex-end;align-items:center;pointer-events:none;gap:0}
+.pairing .pair-card,body.duel .pair-card{width:clamp(316px,25vw,378px);pointer-events:auto;background:linear-gradient(156deg,#1c2225f7,#0d1114ed);border-radius:9px;border:1px solid #ffffff32;padding:clamp(18px,2.2vw,30px);box-shadow:0 26px 54px #02060e52;overflow:auto;max-height:82vh}
+.modes{padding:0;background:none;gap:0;border-bottom:1px solid #ffffff25;border-radius:0;margin-bottom:23px}
+.modes button,.modes button[aria-pressed=true]{background:none;color:#aab1b7;border-radius:0;padding:0 0 15px;font-size:15px;font-weight:600;border-bottom:2px solid transparent}
+.modes button[aria-pressed=true]{border-color:var(--acid);color:var(--acid)}
+.pair-card .card-title h2{font-size:21px;letter-spacing:0}
+.live-dot{font-size:11px;color:var(--acid)}
+.pair-copy{color:var(--muted);font-size:12px;line-height:1.6;margin:9px 0 20px}
+.pair-card .qr-wrap{border-radius:5px;padding:8px;background:white;margin:auto;width:clamp(146px,22vh,217px);height:auto;aspect-ratio:1}
+.pair-card .qr-wrap img{width:100%;height:auto}
+.network-label{font-size:11px;margin-top:20px}
+.networks button{font-size:11px;padding:6px 9px;background:#ffffff09}
+.networks button.selected{background:#d4fb5214;color:var(--acid);border-color:#d4fb5280}
+.start-button{border-radius:3px;font-weight:700;color:#131711;margin-top:18px;width:100%;background:var(--acid);padding:13px 16px}
+.start-button:hover{background:#edffa5}
+.key-help{font-size:11px;margin-top:11px}
+.pairing .intro,body.duel .intro{position:absolute;left:0;bottom:0;margin:0;display:block;text-shadow:0 2px 18px #0004;max-width:calc(100% - 350px)}
+.eyebrow{display:flex;align-items:center;color:var(--acid);font-weight:680;font-size:13px;letter-spacing:.14em}
+.eyebrow i{width:26px;height:11px;transform:skewX(-24deg);margin:0 11px 0 3px;background:repeating-linear-gradient(90deg,var(--acid) 0 6px,transparent 6px 9px)}
+.pairing .intro h1,body.duel .intro h1{font:italic 950 clamp(30px,5vw,108px)/1.04 "Arial Black","Helvetica Neue",Arial,sans-serif;letter-spacing:-.065em;margin:10px 0 18px;white-space:nowrap}
+.intro h1 span{color:var(--acid)}
+.course-data{display:flex;align-items:center;gap:16px}
+.course-data canvas{width:56px;filter:drop-shadow(0 1px 3px #0008)}
+.course-data p{margin:0;font-size:14px;color:white}
+.course-data p small{font:500 12px "Avenir Next",sans-serif;color:#dadfe1;display:block;letter-spacing:.045em;margin-top:4px}
+.course-data svg{margin-left:12px;border-left:1px solid #ffffff52;padding-left:22px;width:58px}
+dialog,.duel-overlay>div{background:#12171afa;border:1px solid #ffffff25;box-shadow:0 16px 50px #0007;border-radius:8px;padding:28px;color:white}
+dialog{width:min(90vw,400px)}
+dialog::backdrop{background:#0008}
+dialog form{float:right}
+dialog h2{margin:0 0 18px}
+dialog label{display:flex;align-items:center;justify-content:space-between;font-size:14px;min-height:40px}
+dialog select{border:1px solid var(--line);padding:6px 10px;min-width:96px;background:#23282b;color:white}
+dialog input{accent-color:var(--acid)}
+dialog p{font-size:12px;color:var(--muted);line-height:2}
+body:is(.driving,:has(#split:not(.hidden)),.settled) .topbar{display:none}
+body.driving .vignette{background:linear-gradient(#0004,transparent 21%,transparent 79%,#0006)}
+body:is(.driving,:has(#split:not(.hidden))):not(.directing):not(:has(.duel-overlay:not([hidden],.hidden))) #driving-menu{display:flex!important;position:fixed;top:16px;left:50%;transform:translateX(-50%);opacity:.64}
+body:has(#intermission:not(.hidden)) .topbar{display:flex}
+body:has(#intermission:not(.hidden)) #gear-menu{display:none}
+#solo-break .scroll{max-height:27vh;overflow:auto}
+.result-actions{flex-wrap:wrap}
+.result-actions button{flex:1;padding:10px 8px;white-space:nowrap}
+[data-hud=compact] :is(.drive-help,.input-hud,.duel-input,#sectors,#splits),[data-hud=clean]>*,.cockpit #race-hud .speedometer{display:none!important}
+#race-hud .timing,.driver .rank-box{top:5vh;background:#11161aca;backdrop-filter:blur(4px);border-radius:3px;border-left:3px solid var(--paint,var(--acid))}
+.map-wrap,.driver canvas{top:5vh}
+.sector,#splits{display:block;white-space:pre;font:11px ui-monospace,monospace;margin:8px 0;color:var(--muted)}
+@media(max-height:780px){.pairing .pair-card,body.duel .pair-card{padding:17px 22px}.modes{margin-bottom:15px}.pair-card .qr-wrap{height:20vh;width:20vh}.pair-copy,.network-label{margin:8px 0}.start-button{margin-top:12px}.pairing .intro h1{margin-bottom:8px}}
+@media(max-width:960px){.course-data{gap:8px}.course-data svg{margin-left:0;padding-left:12px;width:42px}.course-data p,.course-data p small{font-size:11px}.pairing .intro h1,body.duel .intro h1{font-size:4.35vw}}
+@media(max-width:740px){.pairing .intro,body.duel .intro,.connection,.topbar .latency,.wordmark span{display:none}.pairing,body.duel .pairing{justify-content:center}.wordmark{font-size:23px}.pairing .pair-card,body.duel .pair-card{width:min(370px,92vw)}}
+body.driving .race-hud{inset:0}
+body.driving .race-hud .timing{left:3vw;top:4vh}
+body.driving .race-hud .map-wrap{right:3vw;top:4vh}
+body.driving .race-hud .speedometer{right:3vw;bottom:5vh}
+body.driving .race-hud .input-hud{left:3vw;bottom:5vh}
+body.driving .race-hud .drive-help{bottom:3vh}
+body.driving .race-hud .map-wrap span{display:none}
+body.cockpit .race-hud[data-hud=compact] .timing{top:2vh;display:flex;align-items:center;gap:10px;padding:6px 12px;width:auto}
+body.cockpit .race-hud[data-hud=compact] .timing :is(.lap,.best,.lap-notice){display:none}

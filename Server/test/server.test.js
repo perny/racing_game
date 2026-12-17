@@ -192,6 +192,43 @@ test('duel reserves both seats, isolates controls, rejects legacy and resumes by
   assert.equal(await leave,4004);
 });
 
+test('solo and duel view actions use only the sending seat and release rear view on takeover', async t => {
+  const app = await createRacingServer({port:0});
+  t.after(() => app.close());
+  for (const mode of ['solo','duel']) {
+    const url = `ws://127.0.0.1:${app.port}/ws?room=view-${mode}&role=`;
+    const host = new WebSocket(url+'host&mode='+mode);
+    await waitForMessage(host, m => m.type === 'room_ready');
+    const join = (query = '') => new WebSocket(url+'controller'+query);
+    const first = join(mode === 'duel' ? '&v=2' : '');
+    await waitForMessage(first, m => m.type === 'paired');
+    const phone = mode === 'duel' ? join('&v=2') : first;
+    const player = mode === 'duel' ? 2 : 1;
+    const token = mode === 'duel' ? (await waitForMessage(phone, m => m.type === 'paired')).token : null;
+    const actions = [];
+    host.on('message', raw => {
+      const m = JSON.parse(raw);
+      if (m.type === 'action') actions.push([m.action, m.player]);
+    });
+    const act = action => phone.send(JSON.stringify({type:'action', action, player:3-player}));
+    const done = waitForMessage(host, m => m.type === 'control');
+    act('unknown');
+    if (mode === 'solo') act('quit');
+    const expected = ['cycle_camera','rear_on','rear_off','cycle_hud','rear_on'];
+    expected.forEach(act);
+    phone.send(JSON.stringify({type:'control', steer:0, throttle:1, brake:0}));
+    await done;
+    assert.deepEqual(actions, expected.map(a => [a,player]));
+    const connected = waitForMessage(host, m => m.type === 'controller_connected' && m.player === player);
+    const replacement = join(token ? '&v=2&token='+token : '');
+    await connected;
+    assert.deepEqual(actions.at(-1), ['rear_off',player]);
+    replacement.close();
+    first.close();
+    host.close();
+  }
+});
+
 test('post-start quit cannot give another phone the same cumulative score', async t=>{
   const app=await createRacingServer({port:0});
   t.after(()=>app.close());

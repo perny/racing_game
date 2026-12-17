@@ -2,31 +2,39 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#131a17"><title>APEX / 体感赛车</title>
+  <meta name="theme-color" content="#131a17"><title>APEX  /  Falkenwald Ring</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ddf86d' d='M32 4 60 60H44L32 35 20 60H4Z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/duel.css">
+  <link rel="stylesheet" href="/ring.css">
   <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
 </head>
 <body>
+  <div id="loading"><div><b>APEX</b><progress id="progress" max="9" value="0"></progress><span>正在准备鹰林赛道</span></div></div>
   <canvas id="game" aria-label="3D 环形赛车赛道"></canvas>
   <div class="vignette" aria-hidden="true"></div>
   <header class="topbar">
-    <a class="wordmark" href="/" aria-label="APEX 赛车首页"><svg viewBox="0 0 30 28" aria-hidden="true"><path d="M15 1 29 27H21L15 15 9 27H1Z" fill="currentColor"/></svg> APEX<span>体感赛车</span></a>
-    <div class="top-actions"><span id="connection" class="connection"><i></i>等待手机接入</span><span id="latency" class="latency">— ms</span><button id="pause" class="hidden">暂停 <kbd>Esc</kbd></button><button id="restart" class="hidden">重新开始</button><button id="lobby" class="hidden">返回大厅</button><button id="reset" title="重置赛车 (R)">重置 <kbd>R</kbd></button><button id="mute" aria-pressed="false" title="开关音效">音效：开</button><button id="pair-toggle">连接手机</button></div>
+    <a class="wordmark" href="/" aria-label="APEX 赛车首页"><svg viewBox="0 0 30 28" aria-hidden="true"><path d="M15 1 29 27H21L15 15 9 27H1Z" fill="currentColor"/></svg> APEX<span>GT  /  竞速模拟</span></a>
+    <div class="top-actions"><span id="connection" class="connection"><i></i>等待手机接入</span><span id="latency" class="latency">— ms</span><button id="pause" class="hidden">暂停 <kbd>Esc</kbd></button><button id="restart" class="hidden">重新开始</button><button id="lobby" class="hidden">返回大厅</button><button id="gear-menu"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 20 20"><path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/></svg> 设置</button><button id="reset" title="重置赛车 (R)">重置 <kbd>R</kbd></button><button id="mute" aria-pressed="false" title="开关音效">音效：开</button><button id="pair-toggle">连接手机</button></div>
   </header>
   <main>
     <section id="pairing" class="pairing" aria-label="连接手机方向盘">
-      <div class="intro"><h1>弯道，<br>由你掌控<span>。</span></h1><p>把手机变成方向盘。<br>横握、转动，在每个弯心找到自己的节奏。</p><div class="circuit-caption"><span class="track-line"></span><div><strong>林间环线</strong><small id="track-length">封闭赛道 · 自由计时</small></div></div></div>
+      <div class="intro">
+        <div class="eyebrow"><i></i> GT3　/　私人练习日</div>
+        <h1>FALKENWALD<span> RING</span></h1>
+        <div class="course-data"><canvas id="course" width="220" height="230" aria-label="赛道布局"></canvas><p><b>鹰林环形赛车场</b><small id="track-length"></small></p>
+          <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11 28a6 6 0 0 1-.5-12 8 8 0 0 1 15.5 2.5A5 5 0 1 1 27 28Z"/><path d="M14 10a7 7 0 0 1 13 5M21 3V1M30 7l2-2M31 14h3M12 6l-2-2"/></svg>
+          <p><b>16:00　雨后放晴</b><small>初夏　·　路面微湿</small></p>
+        </div></div>
       <div class="pair-card">
         <div class="modes" role="group" aria-label="游戏模式">
           <button id="solo-mode" aria-pressed="true">单人计时</button>
           <button id="duel-mode" aria-pressed="false">双人竞速</button>
         </div>
-        <div class="card-title"><h2>准备发车</h2><span class="live-dot">等待配对</span></div>
-        <p class="pair-copy">打开手机上的赛车 App，横握扫码连接。</p>
+        <div class="card-title"><h2>连接手柄</h2><span class="live-dot">等待配对</span></div>
+        <p class="pair-copy">手机与电脑连接同一网络，打开 APEX 扫码。</p>
         <div class="qr-wrap"><img id="qr" alt="手机 App 扫描此二维码连接方向盘" width="204" height="204"><span id="qr-loading">正在生成二维码…</span></div>
-        <div class="network-label"><span>手机与电脑需连接同一网络</span><button id="refresh-network" title="重新获取网卡地址">刷新</button></div>
+        <div class="network-label"><span>局域网地址</span><button id="refresh-network" title="重新获取网卡地址">刷新</button></div>
         <div id="networks" class="networks" aria-label="局域网地址"></div><p id="pair-error" role="status" class="pair-error"></p>
         <div class="duel-only">
           <div class="lap-choice" role="group" aria-label="比赛圈数">
@@ -36,7 +44,7 @@
           <p id="grid-hint" role="status">两台手机连齐后自动倒计时</p>
         </div>
         <div class="howto"><div><b>左手</b><span>按住刹车 · 停稳后倒车</span></div><div><b>右手</b><span>按住加速 · 松开滑行</span></div><div><b>转向</b><span>左右转动手机 · 35° 满舵</span></div></div>
-        <button id="keyboard" class="start-button">先用键盘试驾 <span aria-hidden="true">→</span></button><small class="key-help">W / S 油门与刹车　A / D 转向</small>
+        <button id="keyboard" class="start-button">键盘试驾 <span aria-hidden="true">→</span></button><small class="key-help">W / S 油门与刹车　A / D 转向</small>
       </div>
     </section>
     <section id="split" class="hidden" aria-label="双人竞速"></section>
@@ -44,7 +52,7 @@
       <article class="driver">
         <div class="rank-box">
           <strong class="number"></strong><b class="place"></b><span class="lap-count"></span>
-          <div class="duel-time"></div><div class="gap"></div>
+          <small class="sector"></small><div class="duel-time"></div><div class="gap"></div>
         </div>
         <canvas width="220" height="230" aria-label="赛道位置"></canvas>
         <div class="duel-input"><span></span><meter min="-1" max="1" value="0" aria-label="方向"></meter></div>
@@ -56,22 +64,42 @@
       <div><small>APEX　/　双人竞速</small><h2></h2><p></p><img class="hidden" alt="原手机重扫恢复比赛"><button id="resume">继续比赛</button></div>
     </section>
     <section class="duel-overlay hidden" id="results" aria-label="比赛结算">
-      <div><small>林间环线　 /　 双人竞速</small><h2></h2><p></p>
+      <div><small>鹰林环形赛车场　 /　 双人竞速</small><h2></h2><p></p>
         <table><thead><tr><th>累计胜场</th><th>P1</th><th>P2</th></tr></thead><tbody></tbody></table>
-        <div class="result-actions"><button id="leave">返回大厅</button><button id="again">再来一局　→</button></div>
+        <div class="result-actions"><button id="duel-watch">回放</button><button id="duel-photo">摄影</button><button id="leave">返回大厅</button><button id="again">再来一局　→</button></div>
       </div>
     </section>
     <div id="countdown" class="countdown" role="status" aria-live="polite"></div>
     <div id="toast" class="toast" role="status"></div>
     <section id="race-hud" class="race-hud hidden" aria-label="赛车仪表">
-      <div class="timing"><div class="lap"><span>当前圈</span><strong id="lap">01</strong><small>自由计时</small></div><div class="time-row"><span>本圈</span><b id="lap-time">00:00.000</b></div><div class="time-row best"><span>最佳</span><b id="best-time">— — : — —</b></div><div class="sectors" id="sectors"><i></i><i></i><i></i><i></i></div><span id="lap-notice" class="lap-notice">按序通过四个检查点</span></div>
-      <div class="map-wrap"><canvas id="minimap" width="220" height="230" aria-label="赛道小地图"></canvas><span>林间环线</span></div>
+      <div class="timing"><div class="lap"><span>当前圈</span><strong id="lap">01</strong><small>自由计时</small></div><div class="time-row"><span>本圈</span><b id="lap-time">00:00.000</b></div><div class="time-row best"><span>最佳</span><b id="best-time">— — : — —</b></div><div class="sectors" id="sectors"><i></i><i></i><i></i><i></i></div><span id="lap-notice" class="lap-notice">S1</span><div id="splits"></div></div>
+      <div class="map-wrap"><canvas id="minimap" width="220" height="230" aria-label="赛道小地图"></canvas><span>鹰林环形赛车场</span></div>
       <div class="input-hud"><svg id="wheel" class="wheel" viewBox="0 0 100 100" aria-label="方向盘实时角度"><circle cx="50" cy="50" r="41" fill="none" stroke="currentColor" stroke-width="7"/><path d="M11 45 38 50 50 88M89 45 62 50 50 88" fill="none" stroke="currentColor" stroke-width="7"/><circle cx="50" cy="50" r="14" fill="#18221e" stroke="currentColor" stroke-width="5"/><path d="M50 8V18" stroke="#ddf86d" stroke-width="6"/></svg><div class="pedals"><div><span>刹车</span><i><b id="brake-bar"></b></i></div><div><span>油门</span><i><b id="throttle-bar"></b></i></div><small id="input-source">键盘操控</small></div></div>
       <div class="speedometer"><svg class="speed-arc" viewBox="0 0 260 170" aria-hidden="true"><path d="M26 142A112 112 0 1 1 234 142" fill="none" stroke="#ffffff24" stroke-width="5"/><path id="speed-arc" d="M26 142A112 112 0 1 1 234 142" fill="none" stroke="#ddf86d" stroke-width="5" pathLength="100" stroke-dasharray="0 100"/></svg><span id="gear" class="gear">N</span><div id="speed" class="speed">000</div><span class="unit">KM/H</span><div class="rpm-bars" id="rpm-bars"></div></div>
       <div class="drive-help"><kbd>W</kbd> 加速 <kbd>S</kbd> 刹车 / 倒车 <kbd>A</kbd><kbd>D</kbd> 转向 <span>·</span> <kbd>R</kbd> 回起点</div>
     </section>
   </main>
-  <footer id="footer"><span>手机体感 × 3D 驾驶</span><span>本地连接 / 即刻发车</span></footer>
+  <footer id="footer"></footer>
+  <button id="driving-menu" aria-label="暂停">Ⅱ　Esc</button>
+  <dialog id="settings">
+    <form method="dialog"><button aria-label="关闭设置">×</button></form>
+    <h2>驾驶设置</h2>
+    <label>画质<select id="quality"><option value="0">低</option><option value="1">中</option><option value="2">高</option><option value="3">极致</option></select></label>
+    <label>分屏自动调节画质<input type="checkbox" id="adaptive" checked></label>
+    <label>驾驶仪表<select id="hud-level"><option value="compact">精简</option><option value="full">完整</option><option value="clean">纯净</option></select></label>
+    <h3>驾驶舱</h3>
+    <label>座椅高度<input id="height" type="range" min="-.04" max=".04" value="0" step=".005"></label>
+    <label>座椅前后<input id="depth" type="range" min="-.05" max=".05" value="0" step=".005"></label>
+    <label>视野角度<input id="fov" type="range" min="55" max="80" value="68"></label>
+    <p>W / S 加速与制动　 A / D 转向　 R 复位<br>C 切换视角　 B 按住后视　 H 切换仪表<br>Esc 暂停　 P 摄影　 1 / 2 分屏视角</p>
+  </dialog>
+  <section id="solo-break" class="duel-overlay" hidden>
+    <div><small>FALKENWALD　/　自由计时</small><h2>驾驶暂停</h2><p id="ideal"></p>
+      <div class="scroll"><table><thead><tr><th>圈</th><th>S1</th><th>S2</th><th>S3</th><th>成绩</th></tr></thead><tbody id="history"></tbody></table></div>
+      <div class="result-actions"><button id="photo">摄影 P</button><button id="watch">回放</button><button id="solo-settings">设置</button><button id="solo-home">回大厅</button></div>
+      <button id="solo-go" class="start-button">继续驾驶<span>Esc</span></button>
+    </div>
+  </section>
   <div id="fatal" class="fatal hidden" role="alert"></div>
   <script type="module" src="/js/main.js"></script>
 </body>

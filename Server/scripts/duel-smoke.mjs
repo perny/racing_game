@@ -1,4 +1,5 @@
 // Run with Playwright installed locally or pass a path to its index.mjs.
+import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import {createCircuitData,resolveTrackCollision} from '../public/js/track.js';
@@ -10,7 +11,7 @@ const errors=[], devices=[];
 const base='127.0.0.1:'+app.port;
 async function phone(room,token='') {
   const socket=new WebSocket('ws://'+base+'/ws?role=controller&v=2&room='+room+'&token='+token);
-  const player={socket,throttle:0,steer:0};
+  const player={socket,throttle:0,steer:0,brake:0};
   devices.push(player);
   socket.on('message',raw=>{
     const msg=JSON.parse(raw);
@@ -19,20 +20,20 @@ async function phone(room,token='') {
   });
   await new Promise((res,rej)=>{socket.once('message',res);socket.once('error',rej);});
   const tick=setInterval(()=>{
-    if(socket.readyState===1) socket.send(JSON.stringify({type:'control',throttle:player.throttle,brake:0,steer:player.steer,rttMs:9}));
+    if(socket.readyState===1) socket.send(JSON.stringify({type:'control',throttle:player.throttle,brake:player.brake,steer:player.steer,rttMs:9}));
   },20);
   socket.once('close',()=>clearInterval(tick));
   return player;
 }
 try {
-  browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH,args:['--enable-unsafe-swiftshader']});
+  browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH,args:process.platform==='darwin'?['--use-angle=metal']:['--enable-unsafe-swiftshader']});
   const page=await browser.newPage({viewport:{width:1366,height:768}});
   page.setDefaultTimeout(16000);
   const screenshot=async name=>{
     if (process.env.CAPTURE_DIR) await page.screenshot({path:process.env.CAPTURE_DIR+'/'+name+'.png'});
   };
   page.on('pageerror',e=>{errors.push(e.message);console.error(e);});
-  page.on('console',msg=>{if(msg.type()==='error') console.log(msg.text());});
+  page.on('console',msg=>{if(msg.type()==='error') errors.push(msg.text().slice(0,900));});
   page.on('dialog',dialog=>dialog.accept());
   const state=()=>page.evaluate(()=>window.apexDebug);
   const mode=async m=>{
@@ -72,7 +73,25 @@ try {
   await page.waitForTimeout(230);
   await screenshot('brake');
   await page.keyboard.up('s');
-  await page.click('#pair-toggle');
+  await page.keyboard.press('Escape');
+  await page.click('#watch');
+  await page.waitForSelector('#director:not([hidden])');
+  await page.selectOption('#director select','0.25');
+  await page.keyboard.press('Escape');
+  await page.click('#photo');
+  await page.waitForSelector('#director.photography');
+  await screenshot('photo');
+  if(process.env.CHECK_4K){
+    const download=page.waitForEvent('download',{timeout:60000});
+    await page.click('[data-act="save"]');
+    const photo=await download;
+    const bytes=await readFile(await photo.path());
+    assert.equal(bytes.readUInt32BE(16),3840);
+    assert.equal(bytes.readUInt32BE(20),2160);
+    if(process.env.CAPTURE_DIR)await photo.saveAs(process.env.CAPTURE_DIR+'/4k.png');
+  }
+  await page.keyboard.press('Escape');
+  await page.click('#solo-home');
   await mode('pairing');
   await page.setViewportSize({width:1366,height:768});
   await page.click('#duel-mode');
@@ -101,6 +120,15 @@ try {
   await screenshot('race');
   await measure('split');
   await screenshot('split');
+  const action=(player,action)=>player.socket.send(JSON.stringify({type:'action',action}));
+  action(a,'cycle_camera');
+  action(b,'rear_on');
+  action(b,'cycle_hud');
+  await page.waitForFunction(()=>apexDebug.players[0].camera==='far' && apexDebug.players[1].rear);
+  assert.equal((await state()).players[1].camera,'close');
+  assert.equal(await page.locator('.driver').nth(1).getAttribute('data-hud'),'clean');
+  action(b,'rear_off');
+  await page.waitForFunction(()=>!apexDebug.players[1].rear);
   await page.keyboard.press('Escape');
   await mode('paused');
   const paused=await state();
@@ -113,23 +141,31 @@ try {
   const rejoined=await phone(room,b.token);
   assert.equal(rejoined.player,2);
   await mode('racing');
+  await page.keyboard.press('Escape');
+  await mode('paused');
   await page.click('#restart');
   await mode('countdown');
   await mode('racing');
   if (process.env.FULL_RACE) {
     const track=createCircuitData();
     const start=await state();
-    const deadline=Date.now()+105000;
+    const deadline=Date.now()+195000;
     while(Date.now()<deadline) {
       const snapshot=await state();
       if(snapshot.mode==='results') break;
       for(const [i,phone] of [a,rejoined].entries()) {
         const car=snapshot.players[i].car;
         const point=resolveTrackCollision(track,car).nearestSample;
-        const goal=track.samples[(point.index+10)%track.sampleCount];
+        const goal=track.samples[(point.index+14)%track.sampleCount];
         const angle=Math.atan2(goal.x-car.x,-(goal.z-car.z))-car.heading;
-        phone.throttle=car.speed<(i?20:24)?1:0;
-        phone.steer=Math.max(-1,Math.min(1,Math.atan2(Math.sin(angle),Math.cos(angle))*1.3));
+        let speed=i?39:46;
+        for(const {start,end,radius} of track.corners) {
+          if(point.m>end) continue;
+          speed=Math.min(speed,Math.sqrt((i?10:12)*radius+17*Math.max(0,start-point.m-19)));
+        }
+        phone.throttle=car.speed<speed?1:0;
+        phone.brake=car.speed>speed+1?1:0;
+        phone.steer=Math.max(-1,Math.min(1,Math.atan2(Math.sin(angle),Math.cos(angle))*1.65));
       }
       await new Promise(resolve=>setTimeout(resolve,40));
     }
@@ -140,6 +176,11 @@ try {
     assert.equal(result.players[0].result,'win');
     assert.equal(result.players[0].score,'1 : 0');
     assert.doesNotMatch(await page.locator('#results table').innerText(),/DNF/);
+    await page.click('#duel-watch');
+    await page.click('[data-act="driver"]');
+    await page.click('[data-act="cam"]');
+    await screenshot('review');
+    await page.keyboard.press('Escape');
     await page.click('#again');
     await mode('countdown');
     const next=await state();

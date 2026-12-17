@@ -1,0 +1,50 @@
+body.directing > :not(#director,#game) {visibility:hidden!important}
+#director {
+  position:fixed;inset:0;z-index:400;pointer-events:auto;isolation:isolate;
+  --acid:#dafa61;--surface:rgba(19,22,23,.94);--hairline:#ffffff24;
+  color:#f8f7ef;font:500 14px/1.35 system-ui,sans-serif;letter-spacing:.04em;
+}
+#director [hidden],#director[hidden],#director:not(.photography) :is(.lens,.lens-help,.capture),
+#director.photography .playback,#director.clean > :not(.capture){display:none!important}
+#director button,#director select {
+  cursor:pointer;letter-spacing:.03em;min-height:36px;padding:8px 14px;
+  background:#ffffff0d;border:1px solid var(--hairline);border-radius:5px;color:inherit;
+  font:600 13px system-ui,sans-serif;white-space:nowrap;
+}
+#director option {background:#161819}
+#director button:hover,#director select:hover {border-color:var(--acid)}
+#director button.primary {background:var(--acid);color:#171a11;font-weight:800}
+#director button.primary:hover {background:#f2ffbd}
+#director input[type=range] {width:100%;margin:0;cursor:pointer;accent-color:var(--acid)}
+#director .studio-top,#director .transport {display:flex;gap:10px;align-items:center}
+#director .studio-top {position:absolute;top:3vh;left:3vw;right:3vw;justify-content:space-between;pointer-events:none}
+#director .studio-top > * {background:var(--surface);pointer-events:auto}
+#director .studio-top strong {padding:9px 14px;border-left:4px solid var(--acid);font-weight:750}
+#director .playback,#director .lens {
+  position:absolute;background:var(--surface);border-radius:10px;padding:18px;
+  border:1px solid var(--hairline);box-shadow:0 8px 38px #08090933;
+}
+#director .playback {bottom:4vh;left:50%;transform:translateX(-50%);width:min(780px,94vw)}
+#director .timeline {display:block;margin-top:14px!important}
+#director .transport {flex-wrap:wrap}
+#director .clock {font:600 14px ui-monospace,monospace;flex:auto}
+#director.photography {background:#080a0a}
+#director .capture {width:min(100vw,177.77778vh);height:min(56.25vw,100vh);position:absolute;inset:0;margin:auto;touch-action:none;cursor:grab}
+#director .capture:active {cursor:grabbing}
+#director .lens {width:260px;top:50%;right:3vw;transform:translateY(-50%);max-height:74vh;overflow:auto}
+#director .lens h2 {font-size:16px;margin:0 0 17px;border-bottom:1px solid var(--hairline);padding-bottom:12px}
+#director .lens label {display:block;font-size:13px;color:#e4e7df;margin-bottom:13px}
+#director .lens output {float:right;color:var(--acid);font:600 13px ui-monospace,monospace}
+#director .lens input {display:block;margin-top:7px}
+#director .lens button:not(.primary) {width:48%;padding-inline:0}
+#director .lens button + button:not(.primary) {margin-left:4%}
+#director .lens .primary {width:100%;margin-top:10px;min-height:42px}
+#director .lens-help {position:absolute;left:3vw;bottom:3vh;padding:9px 14px;background:var(--surface);font-size:12px}
+#director.saving .lens {pointer-events:none}
+@media (max-width:740px),(max-height:520px) {
+  #director .lens-help {display:none}
+  #director .lens {width:208px;max-height:68vh;top:auto;bottom:4vh;transform:none}
+  #director .transport {gap:4px}
+  #director .clock {font-size:12px}
+  #director button,#director select {padding:6px 9px}
+}

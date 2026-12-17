@@ -8,7 +8,7 @@ test('carPhysics accelerates when throttle=1 and coasts down smoothly when relea
     state = stepCarPhysics(state, { steer: 0, throttle: 1, brake: 0 }, 1 / 60);
   }
   const speedAfterAccel = state.speed;
-  assert.ok(speedAfterAccel > 15, `expected speed > 15 m/s, got ${speedAfterAccel}`);
+  assert.ok(speedAfterAccel > 8 && speedAfterAccel < 10, `expected wet launch 8-10 m/s, got ${speedAfterAccel}`);
 
   // Release both thumbs -> natural coasting deceleration
   for (let i = 0; i < 60; i++) {
@@ -23,15 +23,15 @@ test('carPhysics prioritizes brake when both throttle=1 and brake=1 are pressed 
   for (let i = 0; i < 30; i++) {
     state = stepCarPhysics(state, { steer: 0, throttle: 1, brake: 1 }, 1 / 60);
   }
-  assert.ok(state.speed < 20, `expected strong braking when both pressed, got ${state.speed}`);
+  assert.ok(state.speed < 23, `expected strong braking when both pressed, got ${state.speed}`);
 });
 
 test('carPhysics holds at 0 speed for 0.3s while braking, then engages reverse gear automatically', () => {
   let state = createCarState();
   state.speed = 18;
 
-  // Brake to stop (18 m/s at 42 m/s^2 takes ~0.428s = 26 frames)
-  for (let i = 0; i < 26; i++) {
+  // Brake to stop (18 m/s on wet asphalt at 15.13 m/s² takes ~1.19s = 72 frames)
+  for (let i = 0; i < 72; i++) {
     state = stepCarPhysics(state, { steer: 0, throttle: 0, brake: 1 }, 1 / 60);
   }
   assert.equal(state.speed, 0);
@@ -66,7 +66,7 @@ test('holding both pedals at rest keeps brakes engaged without reversing', () =>
 
 test('full throttle reaches and holds 252 km/h', () => {
   let state = createCarState();
-  for (let i = 0; i < 240; i++) state = stepCarPhysics(state, { throttle: 1 }, 1 / 60);
+  for (let i = 0; i < 900; i++) state = stepCarPhysics(state, { throttle: 1 }, 1 / 60);
   assert.equal(state.speed * 3.6, 252);
   assert.equal(stepCarPhysics(state, { throttle: 1 }, 0.05).speed, state.speed);
 });
@@ -112,4 +112,18 @@ test('brake stops a coasting reverse car before selecting reverse again', () => 
   const state=createCarState({speed:-8,inReverse:false});
   const braking=stepCarPhysics(state,{brake:1},.05);
   assert.ok(braking.speed > -8, 'brake must slow reverse coasting rather than leave its speed unchanged');
+});
+
+test('wetness, bank, gradient and run-off change forces consistently', () => {
+  const drive = (overrides,wetness=1) => stepCarPhysics(
+    createCarState({speed:40,steerCurrent:1,...overrides}),{throttle:1,steer:1},.01,wetness
+  );
+  const wet=drive({}), dry=drive({},.4), kerb=drive({surface:'kerb'});
+  const gravel=drive({surface:'gravel'}), grass=drive({surface:'grass'});
+  assert.ok(wet.accel < dry.accel && kerb.accel < wet.accel);
+  assert.ok(gravel.accel < 0 && grass.accel < 0);
+  assert.ok(wet.lateralG < dry.lateralG && gravel.lateralG < wet.lateralG);
+  assert.ok(drive({grade:.1}).speed < wet.speed && wet.speed < drive({grade:-.1}).speed);
+  assert.ok(drive({bank:-.04}).heading > drive({bank:.04}).heading);
+  assert.ok(wet.slip > 0 && wet.slip <= 1);
 });
